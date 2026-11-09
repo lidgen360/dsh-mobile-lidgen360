@@ -1,0 +1,196 @@
+/**
+ * DSH Mobile launcher.
+ *
+ * The launcher stores Harness endpoints and navigates the WebView to the chosen
+ * one. Chat management, streaming, files, terminal, and settings are the
+ * ordinary `dsh web` GUI; the app only supplies entry and storage.
+ */
+import './style.css'
+
+interface SavedServer {
+  readonly url: string
+  readonly label: string
+}
+
+interface ParsedServer {
+  readonly url: string
+  readonly token?: string
+}
+
+const STORAGE_KEY = 'dsh-mobile.servers.v1'
+const MAX_SERVERS = 10
+
+function byId<T extends HTMLElement>(id: string): T {
+  const node = document.getElementById(id)
+  if (node === null) throw new Error(`dsh-mobile: missing element #${id}`)
+  return node as T
+}
+
+function loadServers(): SavedServer[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw === null) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    const servers: SavedServer[] = []
+    for (const item of parsed) {
+      if (typeof item !== 'object' || item === null) continue
+      const candidate = item as { url?: unknown; label?: unknown }
+      if (typeof candidate.url !== 'string' || typeof candidate.label !== 'string') continue
+      servers.push({ url: candidate.url, label: candidate.label })
+    }
+    return servers
+  } catch {
+    return []
+  }
+}
+
+function saveServers(servers: readonly SavedServer[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(servers.slice(0, MAX_SERVERS)))
+  } catch {
+    // Storage may be unavailable; connecting still works for this session.
+  }
+}
+
+/** Accept a bare base URL or the tokenized URL printed by `dsh web`. */
+export function parseServerInput(input: string): ParsedServer {
+  const trimmed = input.trim()
+  if (trimmed === '') throw new Error('Укажите адрес сервера')
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  let url: URL
+  try {
+    url = new URL(withScheme)
+  } catch {
+    throw new Error('Некорректный адрес')
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Нужен http(s) адрес')
+  const token = url.searchParams.get('token') ?? undefined
+  url.searchParams.delete('token')
+  url.hash = ''
+  return token === undefined ? { url: url.toString() } : { url: url.toString(), token }
+}
+
+function labelOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
+function connect(target: ParsedServer, tokenOverride: string): void {
+  const token = tokenOverride.trim() !== '' ? tokenOverride.trim() : target.token
+  const separator = target.url.includes('?') ? '&' : '?'
+  const destination = token === undefined
+    ? target.url
+    : `${target.url}${separator}token=${encodeURIComponent(token)}`
+  window.location.assign(destination)
+}
+
+function renderServers(
+  servers: readonly SavedServer[],
+  onOpen: (server: SavedServer) => void,
+  onDelete: (server: SavedServer) => void,
+): void {
+  const list = byId<HTMLUListElement>('servers')
+  list.replaceChildren()
+  if (servers.length === 0) {
+    const empty = document.createElement('li')
+    empty.className = 'empty'
+    empty.textContent = 'Сохранённых серверов пока нет'
+    list.append(empty)
+    return
+  }
+  for (const server of servers) {
+    const row = document.createElement('li')
+    row.className = 'server'
+
+    const open = document.createElement('button')
+    open.type = 'button'
+    open.className = 'server-open'
+    const label = document.createElement('span')
+    label.className = 'server-label'
+    label.textContent = server.label
+    const url = document.createElement('span')
+    url.className = 'server-url'
+    url.textContent = server.url
+    open.append(label, url)
+    open.addEventListener('click', () => onOpen(server))
+
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'server-delete'
+    remove.setAttribute('aria-label', `Удалить ${server.label}`)
+    remove.textContent = '\u00d7'
+    remove.addEventListener('click', () => onDelete(server))
+
+    row.append(open, remove)
+    list.append(row)
+  }
+}
+
+function main(): void {
+  const urlInput = byId<HTMLInputElement>('server-url')
+  const tokenInput = byId<HTMLInputElement>('server-token')
+  const status = byId<HTMLParagraphElement>('status')
+  const form = byId<HTMLFormElement>('connect-form')
+
+  let servers = loadServers()
+
+  const showStatus = (message: string, kind: 'error' | 'info'): void => {
+    status.textContent = message
+    status.dataset.kind = kind
+  }
+
+  const persist = (): void => {
+    servers = servers.slice(0, MAX_SERVERS)
+    saveServers(servers)
+  }
+
+  const refresh = (): void => {
+    renderServers(servers, openSaved, deleteSaved)
+  }
+
+  const remember = (target: ParsedServer): void => {
+    const label = labelOf(target.url)
+    const existing = servers.find(server => server.url === target.url)
+    servers = [
+      existing ?? { url: target.url, label },
+      ...servers.filter(server => server.url !== target.url),
+    ]
+    persist()
+    refresh()
+  }
+
+  function openSaved(server: SavedServer): void {
+    showStatus(`Подключаюсь к ${server.label}…`, 'info')
+    connect({ url: server.url }, '')
+  }
+
+  function deleteSaved(server: SavedServer): void {
+    servers = servers.filter(item => item.url !== server.url)
+    persist()
+    refresh()
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    try {
+      const target = parseServerInput(urlInput.value)
+      remember(target)
+      showStatus('Подключаюсь…', 'info')
+      connect(target, tokenInput.value)
+    } catch (error) {
+      showStatus(error instanceof Error ? error.message : 'Ошибка', 'error')
+    }
+  })
+
+  if (servers.length > 0) {
+    urlInput.value = servers[0].url
+    showStatus('Выберите сохранённый сервер или введите новый адрес', 'info')
+  }
+  refresh()
+}
+
+main()

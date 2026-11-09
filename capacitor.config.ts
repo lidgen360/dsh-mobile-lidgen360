@@ -1,0 +1,23 @@
+import type { CapacitorConfig } from '@capacitor/cli'
+
+/**
+ * The app is a thin shell: the Harness Host stays on the laptop or server and
+ * the WebView loads that Host's ordinary `dsh web` GUI. The user picks the
+ * address in the launcher, so navigation must be allowed to any authority.
+ */
+const config: CapacitorConfig = {
+  appId: 'com.deepseek.dsh.mobile',
+  appName: 'DSH Mobile',
+  webDir: 'dist',
+  server: {
+    // Harness hosts may be plain-http on a LAN during bring-up.
+    cleartext: true,
+    // The launcher navigates to a user-supplied Host authority.
+    allowNavigation: ['*'],
+  },
+  android: {
+    allowMixedContent: true,
+  },
+}
+
+export default config

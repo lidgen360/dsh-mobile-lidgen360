@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Capacitor-generated web assets copied into native projects
+android/app/src/main/assets/public/
+ios/App/App/public/
+
+# Native build output
+android/app/build/
+android/.gradle/
+android/build/
+android/local.properties
+ios/App/Pods/
+ios/App/DerivedData/
+ios/App/build/

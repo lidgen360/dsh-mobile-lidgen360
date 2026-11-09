@@ -1,0 +1,38 @@
+name: iOS Simulator Build
+
+# Unsigned simulator build only. Installing on a real device needs an Apple
+# Developer certificate, a provisioning profile, and Xcode signing settings.
+on:
+  workflow_dispatch:
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: test -d ios || pnpm exec cap add ios
+      - run: pnpm exec cap sync ios
+
+      - run: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -sdk iphonesimulator -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build -quiet
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-mobile-simulator-app
+          path: ios/App/build/Build/Products/Debug-iphonesimulator/App.app

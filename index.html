@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0e14" />
+    <title>DSH Mobile</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="head">
+        <h1>DSH Mobile</h1>
+        <p class="sub">Управление DeepSeek Harness с телефона</p>
+      </header>
+
+      <form id="connect-form" class="form" autocomplete="off">
+        <label class="field">
+          <span>Адрес сервера</span>
+          <input
+            id="server-url"
+            name="url"
+            type="text"
+            inputmode="url"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="https://host.ts.net"
+            required
+          />
+        </label>
+        <label class="field">
+          <span>Токен <em>(необязательно)</em></span>
+          <input
+            id="server-token"
+            name="token"
+            type="text"
+            inputmode="text"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="из строки dsh web:"
+          />
+        </label>
+        <button id="connect" type="submit" class="primary">Подключиться</button>
+        <p id="status" class="status" data-kind="info" role="status"></p>
+      </form>
+
+      <section class="saved">
+        <h2>Сохранённые серверы</h2>
+        <ul id="servers" class="servers"></ul>
+      </section>
+
+      <footer class="foot">
+        <p>
+          Запустите на ноутбуке/сервере
+          <code>dsh --profile web --public-url … --trusted-host …</code>
+          и один раз откройте напечатанный URL с токеном: вход сохраняется
+          подписанным cookie на 30 дней.
+        </p>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
