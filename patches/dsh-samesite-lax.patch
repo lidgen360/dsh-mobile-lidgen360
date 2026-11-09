@@ -1,0 +1,58 @@
+diff --git a/apps/cli/tests/web-auth.e2e.ts b/apps/cli/tests/web-auth.e2e.ts
+index f75285fe5f..5641794761 100644
+--- a/apps/cli/tests/web-auth.e2e.ts
++++ b/apps/cli/tests/web-auth.e2e.ts
+@@ -176,7 +176,7 @@ describe('dsh web authentication through the real CLI', () => {
+       const setCookie = exchange.headers.get('set-cookie')
+       if (setCookie === null) throw new Error('real CLI token exchange omitted Set-Cookie')
+       expect(setCookie).toContain('HttpOnly')
+-      expect(setCookie).toContain('SameSite=Strict')
++      expect(setCookie).toContain('SameSite=Lax')
+       expect(setCookie).not.toContain('Secure')
+       const cookie = setCookie.split(';', 1)[0]!
+ 
+diff --git a/packages/client/connection/src/browser-auth.ts b/packages/client/connection/src/browser-auth.ts
+index 5c8594df6f..eb8cccadec 100644
+--- a/packages/client/connection/src/browser-auth.ts
++++ b/packages/client/connection/src/browser-auth.ts
+@@ -127,7 +127,17 @@ function cookieValue(headerValue: string, name: string): string | undefined {
+   return undefined
+ }
+ 
+-/** Serialize the fixed browser-session attributes; generated names and values are cookie-safe base64url. */
++/**
++ * Serialize the fixed browser-session attributes; generated names and values are cookie-safe base64url.
++ *
++ * `SameSite=Lax` rather than `Strict`: the token exchange answers with a 303 to
++ * `./`, and a client that reaches that URL from another application or WebView
++ * origin made a cross-site navigation. Browsers withhold a `Strict` cookie from
++ * the redirected request, so the follow-up index request is refused and the
++ * user sees the authentication notice; `Lax` still withholds the cookie from
++ * cross-site subresources, frames, and non-GET requests, which is where an auth
++ * cookie needs protection.
++ */
+ function sessionCookie(
+   name: string,
+   value: string,
+@@ -135,7 +145,7 @@ function sessionCookie(
+   maxAgeSeconds: number,
+   secure: boolean,
+ ): string {
+-  const attributes = `${name}=${value}; Max-Age=${String(maxAgeSeconds)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Strict`
++  const attributes = `${name}=${value}; Max-Age=${String(maxAgeSeconds)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Lax`
+   return secure ? `${attributes}; Secure` : attributes
+ }
+ 
+diff --git a/packages/client/connection/tests/browser-auth.host.spec.ts b/packages/client/connection/tests/browser-auth.host.spec.ts
+index 7af762a1cd..21eb96a8e5 100644
+--- a/packages/client/connection/tests/browser-auth.host.spec.ts
++++ b/packages/client/connection/tests/browser-auth.host.spec.ts
+@@ -174,7 +174,7 @@ describe('BrowserAuth', () => {
+         'referrer-policy': 'no-referrer',
+       },
+     })
+-    expect(login.state.headers?.['set-cookie']).toMatch(/; Max-Age=2592000; Path=\/; Expires=.*; HttpOnly; SameSite=Strict$/u)
++    expect(login.state.headers?.['set-cookie']).toMatch(/; Max-Age=2592000; Path=\/; Expires=.*; HttpOnly; SameSite=Lax$/u)
+     expect(login.state.headers?.['set-cookie']).not.toContain('Secure')
+     expect(first.isAuthenticated(request('/', '127.0.0.1:3080', { cookie: login.cookie }))).toBe(true)
+     expect(first.isAuthenticated({

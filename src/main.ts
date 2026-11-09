@@ -6,6 +6,8 @@
  * ordinary `dsh web` GUI; the app only supplies entry and storage.
  */
 import './style.css'
+import { Browser } from '@capacitor/browser'
+import { Capacitor } from '@capacitor/core'
 
 interface SavedServer {
   readonly url: string
@@ -79,12 +81,27 @@ function labelOf(url: string): string {
   }
 }
 
-function connect(target: ParsedServer, tokenOverride: string): void {
+/**
+ * Open the Harness.
+ *
+ * On a device the URL opens in the system in-app browser (Custom Tab on
+ * Android, SFSafariViewController on iOS). A browser navigation has no
+ * cross-site initiator, so the Harness `SameSite=Strict` session cookie survives
+ * its token-exchange redirect; navigating the Capacitor WebView from the
+ * launcher origin is cross-site and loses that cookie, which lands the user on
+ * the "authentication required" page. The in-app browser also gives a reliable
+ * way back to the launcher.
+ */
+async function connect(target: ParsedServer, tokenOverride: string): Promise<void> {
   const token = tokenOverride.trim() !== '' ? tokenOverride.trim() : target.token
   const separator = target.url.includes('?') ? '&' : '?'
   const destination = token === undefined
     ? target.url
     : `${target.url}${separator}token=${encodeURIComponent(token)}`
+  if (Capacitor.isNativePlatform()) {
+    await Browser.open({ url: destination, presentationStyle: 'fullscreen' })
+    return
+  }
   window.location.assign(destination)
 }
 
@@ -163,9 +180,13 @@ function main(): void {
     refresh()
   }
 
+  const fail = (error: unknown): void => {
+    showStatus(error instanceof Error ? error.message : 'Ошибка', 'error')
+  }
+
   function openSaved(server: SavedServer): void {
     showStatus(`Подключаюсь к ${server.label}…`, 'info')
-    connect({ url: server.url }, '')
+    void connect({ url: server.url }, '').catch(fail)
   }
 
   function deleteSaved(server: SavedServer): void {
@@ -176,14 +197,16 @@ function main(): void {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
+    let target: ParsedServer
     try {
-      const target = parseServerInput(urlInput.value)
+      target = parseServerInput(urlInput.value)
       remember(target)
-      showStatus('Подключаюсь…', 'info')
-      connect(target, tokenInput.value)
     } catch (error) {
-      showStatus(error instanceof Error ? error.message : 'Ошибка', 'error')
+      fail(error)
+      return
     }
+    showStatus('Открываю харнес…', 'info')
+    void connect(target, tokenInput.value).catch(fail)
   })
 
   if (servers.length > 0) {

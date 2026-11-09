@@ -24,6 +24,31 @@
 перезапуск процесса, потому что секрет подписи хранится в credentials-сторе
 DSH), и дальше вход уже не требуется.
 
+Приложение открывает харнес в системном in-app browser (Custom Tab на Android,
+SFSafariViewController на iOS): у него есть кнопка закрытия для возврата в
+launcher, и он корректно проводит token-exchange.
+
+## Требование к харнесу (важно)
+
+Cookie сессии должен быть `SameSite=Lax`, а не `Strict`. С `Strict` браузер не
+отправляет cookie на redirect `303 ./` после cross-site навигации (а запуск из
+другого приложения всегда cross-site), поэтому пользователь попадает на
+«authentication required».
+
+Патч: [`patches/dsh-samesite-lax.patch`](patches/dsh-samesite-lax.patch) —
+меняет атрибут в `packages/client/connection/src/browser-auth.ts` и две проверки
+в тестах. Применить в чекауте DSH:
+
+```sh
+cd ~/deepseek-harness
+git apply ~/Sites/dsh-mobile/patches/dsh-samesite-lax.patch
+DSH_HOME=~/.dsh pnpm dsh --profile web --public-url … --trusted-host …
+```
+
+`Lax` по-прежнему не отдаёт cookie на cross-site подресурсы, фреймы и не-GET
+запросы, т.е. защита от CSRF сохраняется. Патч проверен: юнит-тесты
+`browser-auth.host.spec.ts` — 10/10.
+
 ## 1. Поднять хост
 
 ```sh
@@ -84,13 +109,20 @@ iOS: нужен Xcode из App Store (≈15 ГБ, требует Apple ID), а �
 
 ## Проверено
 
-- Launcher отрендерен и прогнан в Safari с эмуляцией iPhone 18 Pro
-  (вьюпорт 402×833): валидация адреса, распознавание `?token=`, сохранение
-  сервера и переход — работают.
-- Целевой сценарий: GUI харнеса открывается в мобильном вьюпорте — видны
-  список сессий, транскрипт и композер.
+Проверка на реальном Android-окружении (эмулятор Pixel 7, Android 16 arm64):
 
-![Launcher](docs/launcher.jpg)
+- APK `artifacts/dsh-mobile-debug.apk` устанавливается и запускается;
+  launcher рендерится корректно.
+- Ввод адреса + токена → приложение открывает in-app browser → token-exchange
+  проходит → **GUI харнеса полностью загружается** (сайдбар, диалог входа).
+- Проверка без устройства: Safari с эмуляцией iPhone 18 Pro (402×833) —
+  валидация адреса, распознавание `?token=`, сохранение сервера и переход.
+
+![Launcher на Android](docs/app-android-launcher.png)
+
+![GUI харнеса в приложении](docs/app-harness-gui.png)
+
+![Launcher на iPhone](docs/launcher.jpg)
 
 ![GUI харнеса на телефонном вьюпорте](docs/harness-mobile.jpg)
 
