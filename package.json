@@ -12,7 +12,9 @@
     "android:add": "cap add android",
     "ios:add": "cap add ios",
     "android:open": "cap open android",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "android:apk": "bash scripts/build-android.sh",
+    "android:studio": "open -a \"Android Studio\" android"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",

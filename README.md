@@ -54,8 +54,26 @@ pnpm android:open           # Android Studio
 pnpm ios:open               # Xcode
 ```
 
-Требуется Android Studio (SDK + JDK 21) и/или Xcode с CocoaPods. Если их нет
-локально — используйте CI (`.github/workflows/android.yml` собирает debug APK).
+### Локальная сборка APK (проверено)
+
+Установлено на машине: OpenJDK 21, Android SDK 36 + build-tools 36.0.0,
+Android Studio.
+
+```sh
+pnpm android:apk     # build + cap sync + ./gradlew assembleDebug
+pnpm android:studio  # открыть проект в Android Studio
+```
+
+Результат: `artifacts/dsh-mobile-debug.apk` (≈4 МБ), package
+`com.deepseek.dsh.mobile`, minSdk 24, targetSdk 36. Установка на телефон:
+
+```sh
+adb install -r artifacts/dsh-mobile-debug.apk
+```
+
+iOS: нужен Xcode из App Store (≈15 ГБ, требует Apple ID), а для установки на
+устройство — Apple Developer аккаунт. Пока их нет — используйте CI
+(`ios.yml` собирает симуляторную сборку без подписи).
 
 ## 3. Первый вход
 
