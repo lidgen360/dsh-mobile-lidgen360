@@ -136,6 +136,8 @@ iOS: нужен Xcode из App Store (≈15 ГБ, требует Apple ID), а �
 
 ![GUI харнеса в приложении](docs/app-harness-gui.png)
 
+![Подключение к установленному dsh с хотфиксом](docs/app-installed-harness.png)
+
 ![Launcher на iPhone](docs/launcher.jpg)
 
 ![GUI харнеса на телефонном вьюпорте](docs/harness-mobile.jpg)
