@@ -35,9 +35,20 @@ Cookie сессии должен быть `SameSite=Lax`, а не `Strict`. С `
 другого приложения всегда cross-site), поэтому пользователь попадает на
 «authentication required».
 
-Патч: [`patches/dsh-samesite-lax.patch`](patches/dsh-samesite-lax.patch) —
-меняет атрибут в `packages/client/connection/src/browser-auth.ts` и две проверки
-в тестах. Применить в чекауте DSH:
+Два способа получить патченный харнес:
+
+**A. Хотфикс установленного пакета** (быстро, без сборки):
+
+```sh
+pnpm hotfix:installed-dsh    # или: bash scripts/hotfix-installed-dsh.sh
+# затем перезапустить dsh web
+```
+
+Скрипт правит одну строку в `dsh-client-connection/lib/index.js` установленного
+пакета. Обновление `dsh` перезапишет файл — повторите хотфикс после апгрейда.
+Оригинал сохранён в `patches/dsh-client-connection-lib.index.js.orig`.
+
+**B. Патч исходников** (полноценно, для чекаута):
 
 ```sh
 cd ~/deepseek-harness
@@ -46,8 +57,11 @@ DSH_HOME=~/.dsh pnpm dsh --profile web --public-url … --trusted-host …
 ```
 
 `Lax` по-прежнему не отдаёт cookie на cross-site подресурсы, фреймы и не-GET
-запросы, т.е. защита от CSRF сохраняется. Патч проверен: юнит-тесты
-`browser-auth.host.spec.ts` — 10/10.
+запросы, т.е. защита от CSRF сохраняется.
+
+Обе проверки проходят: юнит-тесты `browser-auth.host.spec.ts` — 10/10,
+e2e `apps/cli/tests/web-auth.e2e.ts` — 1/1. Хотфикс проверен на установленном
+`dsh`: token-exchange отдаёт `SameSite=Lax`.
 
 ## 1. Поднять хост
 

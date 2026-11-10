@@ -14,7 +14,8 @@
     "android:open": "cap open android",
     "ios:open": "cap open ios",
     "android:apk": "bash scripts/build-android.sh",
-    "android:studio": "open -a \"Android Studio\" android"
+    "android:studio": "open -a \"Android Studio\" android",
+    "hotfix:installed-dsh": "bash scripts/hotfix-installed-dsh.sh"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
