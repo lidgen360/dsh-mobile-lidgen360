@@ -18,3 +18,7 @@ ios/App/build/
 
 # Local build artifacts
 artifacts/
+
+# Release signing material
+keystore/*.jks
+keystore/keystore.properties

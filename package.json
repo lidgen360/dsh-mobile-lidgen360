@@ -15,7 +15,8 @@
     "ios:open": "cap open ios",
     "android:apk": "bash scripts/build-android.sh",
     "android:studio": "open -a \"Android Studio\" android",
-    "hotfix:installed-dsh": "bash scripts/hotfix-installed-dsh.sh"
+    "hotfix:installed-dsh": "bash scripts/hotfix-installed-dsh.sh",
+    "android:release": "bash scripts/build-android.sh --release"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.2",

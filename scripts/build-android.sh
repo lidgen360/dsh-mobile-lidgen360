@@ -12,6 +12,15 @@ pnpm build
 pnpm exec cap sync android
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
 
+MODE="debug"
+[ "${1:-}" = "--release" ] && MODE="release"
+
 cd android
-./gradlew assembleDebug --console=plain
-echo "APK: android/app/build/outputs/apk/debug/app-debug.apk"
+if [ "$MODE" = "release" ]; then
+  ./gradlew assembleRelease --console=plain
+  OUT="app/build/outputs/apk/release/app-release.apk"
+else
+  ./gradlew assembleDebug --console=plain
+  OUT="app/build/outputs/apk/debug/app-debug.apk"
+fi
+echo "APK: android/$OUT"
