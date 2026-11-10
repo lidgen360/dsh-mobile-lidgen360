@@ -200,3 +200,56 @@ body {
   background: var(--panel-2);
   font-size: 11px;
 }
+
+/* Continuous-scan fallback: the native camera preview renders behind the WebView,
+   so the page turns transparent and only this frame stays visible. */
+body.scanning {
+  background: transparent;
+}
+
+body.scanning .app {
+  visibility: hidden;
+}
+
+.scanner {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  color: #fff;
+  background: rgba(6, 9, 18, 0.55);
+}
+
+.scanner[hidden] {
+  display: none;
+}
+
+.scanner__frame {
+  width: min(70vw, 260px);
+  aspect-ratio: 1;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 28px;
+  box-shadow: 0 0 0 100vmax rgba(6, 9, 18, 0.45);
+}
+
+.scanner__hint {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.scanner__cancel {
+  padding: 12px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}

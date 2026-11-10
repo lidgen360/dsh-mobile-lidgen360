@@ -53,12 +53,21 @@
 
       <footer class="foot">
         <p>
-          Запустите на ноутбуке/сервере
-          <code>dsh --profile web --public-url … --trusted-host …</code>
-          и один раз откройте напечатанный URL с токеном: вход сохраняется
-          подписанным cookie на 30 дней.
+          На ноутбуке запустите <code>dsh --profile web</code> — он напечатает адрес
+          с токеном. Вставьте его в поле «Адрес сервера» и нажмите «Подключиться».
+          Вход сохраняется подписанным cookie на 30 дней.
+        </p>
+        <p>
+          Либо откройте в браузере телефона панель
+          <code>/dsh-pair/panel</code> на том же адресе и отсканируйте QR.
         </p>
       </footer>
+
+      <div id="scanner" class="scanner" hidden>
+        <div class="scanner__frame" aria-hidden="true"></div>
+        <p class="scanner__hint">Наведите камеру на QR из панели</p>
+        <button id="scanner-cancel" type="button" class="scanner__cancel">Отмена</button>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

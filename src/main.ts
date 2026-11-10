@@ -8,7 +8,7 @@
 import './style.css'
 import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
-import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning'
+import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning'
 
 interface SavedServer {
   readonly url: string
@@ -72,6 +72,14 @@ export function parseServerInput(input: string): ParsedServer {
   url.searchParams.delete('token')
   url.hash = ''
   return token === undefined ? { url: url.toString() } : { url: url.toString(), token }
+}
+
+function firstValue(barcodes: readonly { rawValue?: string }[]): string | undefined {
+  for (const barcode of barcodes) {
+    const value = barcode.rawValue
+    if (typeof value === 'string' && value !== '') return value
+  }
+  return undefined
 }
 
 function labelOf(url: string): string {
@@ -188,23 +196,66 @@ function main(): void {
   /**
    * Scan the QR the Harness panel shows and open its claim URL.
    *
-   * The QR carries a single-use claim URL: open it as-is (the Harness redeems the
-   * code, sets the device cookie, and redirects to the GUI) and remember only the
-   * origin, so the spent code is never stored as a server.
+   * `scan()` runs the Google code scanner, which needs Play Services and its
+   * barcode module. Where that is unavailable (AOSP builds, some vendor ROMs) the
+   * app falls back to ML Kit's own camera preview, whose model ships in the APK.
    */
   async function scanQr(): Promise<void> {
     const permission = await BarcodeScanner.requestPermissions()
     if (permission.camera !== 'granted' && permission.camera !== 'limited') {
-      throw new Error('Нет доступа к камере')
+      throw new Error('Нет доступа к камере — разрешите его в настройках приложения')
     }
-    const { barcodes } = await BarcodeScanner.scan()
-    const raw = barcodes.map(barcode => barcode.rawValue).find((value): value is string =>
-      typeof value === 'string' && value !== '')
-    if (raw === undefined) throw new Error('QR-код не распознан')
+
+    let raw = await scanWithGoogleScanner()
+    if (raw === undefined) raw = await scanWithPreview()
+    if (raw === undefined) {
+      throw new Error('Сканер недоступен — вставьте ссылку из панели в поле «Адрес сервера»')
+    }
+
     const target = parseServerInput(raw)
     remember({ url: `${new URL(target.url).origin}/` })
     showStatus('Спариваю устройство…', 'info')
     await openUrl(raw)
+  }
+
+  /** Google code scanner; undefined when the device or module cannot run it. */
+  async function scanWithGoogleScanner(): Promise<string | undefined> {
+    const { supported } = await BarcodeScanner.isSupported().catch(() => ({ supported: false }))
+    if (!supported) return undefined
+    try {
+      const { barcodes } = await BarcodeScanner.scan()
+      return firstValue(barcodes)
+    } catch {
+      return undefined
+    }
+  }
+
+  /** Bundled-model preview scan; needs the page transparent behind the overlay. */
+  async function scanWithPreview(): Promise<string | undefined> {
+    const overlay = byId<HTMLElement>('scanner')
+    const cancel = byId<HTMLButtonElement>('scanner-cancel')
+    let listener: { remove: () => Promise<void> } | undefined
+
+    document.body.classList.add('scanning')
+    overlay.hidden = false
+    try {
+      const scanned = new Promise<string | undefined>((resolve) => {
+        void BarcodeScanner.addListener('barcodesScanned', (event) => {
+          const value = firstValue(event.barcodes)
+          if (value !== undefined) resolve(value)
+        }).then((handle) => { listener = handle })
+        cancel.addEventListener('click', () => resolve(undefined), { once: true })
+      })
+      await BarcodeScanner.startScan({ formats: [BarcodeFormat.QrCode] })
+      return await scanned
+    } catch {
+      return undefined
+    } finally {
+      await BarcodeScanner.stopScan().catch(() => undefined)
+      await listener?.remove().catch(() => undefined)
+      overlay.hidden = true
+      document.body.classList.remove('scanning')
+    }
   }
 
   const fail = (error: unknown): void => {
