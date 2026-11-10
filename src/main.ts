@@ -8,6 +8,7 @@
 import './style.css'
 import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
+import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning'
 
 interface SavedServer {
   readonly url: string
@@ -81,28 +82,32 @@ function labelOf(url: string): string {
   }
 }
 
-/**
- * Open the Harness.
- *
- * On a device the URL opens in the system in-app browser (Custom Tab on
- * Android, SFSafariViewController on iOS). A browser navigation has no
- * cross-site initiator, so the Harness `SameSite=Strict` session cookie survives
- * its token-exchange redirect; navigating the Capacitor WebView from the
- * launcher origin is cross-site and loses that cookie, which lands the user on
- * the "authentication required" page. The in-app browser also gives a reliable
- * way back to the launcher.
- */
-async function connect(target: ParsedServer, tokenOverride: string): Promise<void> {
+/** Build the URL the browser should open for one parsed server. */
+function destinationFor(target: ParsedServer, tokenOverride: string): string {
   const token = tokenOverride.trim() !== '' ? tokenOverride.trim() : target.token
   const separator = target.url.includes('?') ? '&' : '?'
-  const destination = token === undefined
+  return token === undefined
     ? target.url
     : `${target.url}${separator}token=${encodeURIComponent(token)}`
+}
+
+/**
+ * Open a URL in the system in-app browser.
+ *
+ * A browser navigation has no cross-site initiator, so the Harness
+ * `SameSite=Lax` session cookie survives its token-exchange redirect. The
+ * in-app browser also gives a reliable way back to the launcher.
+ */
+async function openUrl(destination: string): Promise<void> {
   if (Capacitor.isNativePlatform()) {
     await Browser.open({ url: destination, presentationStyle: 'fullscreen' })
     return
   }
   window.location.assign(destination)
+}
+
+async function connect(target: ParsedServer, tokenOverride: string): Promise<void> {
+  await openUrl(destinationFor(target, tokenOverride))
 }
 
 function renderServers(
@@ -180,6 +185,28 @@ function main(): void {
     refresh()
   }
 
+  /**
+   * Scan the QR the Harness panel shows and open its claim URL.
+   *
+   * The QR carries a single-use claim URL: open it as-is (the Harness redeems the
+   * code, sets the device cookie, and redirects to the GUI) and remember only the
+   * origin, so the spent code is never stored as a server.
+   */
+  async function scanQr(): Promise<void> {
+    const permission = await BarcodeScanner.requestPermissions()
+    if (permission.camera !== 'granted' && permission.camera !== 'limited') {
+      throw new Error('Нет доступа к камере')
+    }
+    const { barcodes } = await BarcodeScanner.scan()
+    const raw = barcodes.map(barcode => barcode.rawValue).find((value): value is string =>
+      typeof value === 'string' && value !== '')
+    if (raw === undefined) throw new Error('QR-код не распознан')
+    const target = parseServerInput(raw)
+    remember({ url: `${new URL(target.url).origin}/` })
+    showStatus('Спариваю устройство…', 'info')
+    await openUrl(raw)
+  }
+
   const fail = (error: unknown): void => {
     showStatus(error instanceof Error ? error.message : 'Ошибка', 'error')
   }
@@ -207,6 +234,12 @@ function main(): void {
     }
     showStatus('Открываю харнес…', 'info')
     void connect(target, tokenInput.value).catch(fail)
+  })
+
+  const scanButton = byId<HTMLButtonElement>('scan')
+  scanButton.addEventListener('click', () => {
+    showStatus('Открываю сканер…', 'info')
+    void scanQr().catch(fail)
   })
 
   if (servers.length > 0) {
