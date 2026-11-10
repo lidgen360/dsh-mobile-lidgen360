@@ -33,6 +33,13 @@ body {
   padding: calc(20px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
 }
 
+.brand {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 12px;
+}
+
 .head h1 {
   margin: 0;
   font-size: 28px;
