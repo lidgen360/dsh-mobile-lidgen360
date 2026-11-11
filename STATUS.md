@@ -23,7 +23,7 @@
 | APK debug | 0.1.0 (`versionCode 1`) | `artifacts/dsh-mobile-debug.apk` | 10.11 18:34 / 28,7 МБ |
 | APK release | 0.1.0 (`versionCode 1`) | `artifacts/dsh-mobile-release.apk` | 10.11 20:32 / 26,3 МБ |
 | Keystore | — | `keystore/` | в git не попадает (`.gitignore`) — правильно |
-| Плагин `dsh-pair-access` | 0.1.4 | `../dsh-pair-access` | 10.11; на сайте раздаётся 0.1.3 |
+| Плагин `dsh-pair-access` | 0.1.4 | `../dsh-pair-access` | 10.11; на сайте раздаётся 0.1.3; правки 0.1.4 **не закоммичены** (`src/policy.js`, `package.json`) |
 
 Git: ветка `main`, HEAD `150d16c` (2026-11-10), **remote отсутствует**, рабочее дерево чистое.
 
@@ -51,6 +51,7 @@ Git: ветка `main`, HEAD `150d16c` (2026-11-10), **remote отсутству
 - [ ] 404 на поддомене (сейчас любой путь отдаёт `index.html`, как на главном сайте)
 - [ ] Развести в README «приложение» и «плагин доступа» — сейчас инструкции перемешаны
 - [ ] Обновить скриншоты после последних правок UI
+- [ ] `dsh-mobile-site`: в `dist/` три неотслеживаемых/изменённых tarball (0.1.2, 0.1.3, `dsh-pair-access.tgz`) — решить: коммитить артефакты или добавить `dist/` в `.gitignore`
 
 ## Риски
 
