@@ -253,3 +253,18 @@ body.scanning .app {
   font: inherit;
   font-weight: 700;
 }
+
+/* Быстрый вход в основной харнес */
+.primary-open {
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: #2f6bff;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 16px;
+}
+.primary-open:active { transform: translateY(1px); }

@@ -13,6 +13,10 @@ import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning
 interface SavedServer {
   readonly url: string
   readonly label: string
+  /** The Harness the launcher opens first; exactly one entry carries it. */
+  readonly primary?: boolean
+  /** Last time this Harness answered, so a stale entry is visible at a glance. */
+  readonly lastSeen?: number
 }
 
 interface ParsedServer {
@@ -38,9 +42,14 @@ function loadServers(): SavedServer[] {
     const servers: SavedServer[] = []
     for (const item of parsed) {
       if (typeof item !== 'object' || item === null) continue
-      const candidate = item as { url?: unknown; label?: unknown }
+      const candidate = item as { url?: unknown; label?: unknown; primary?: unknown; lastSeen?: unknown }
       if (typeof candidate.url !== 'string' || typeof candidate.label !== 'string') continue
-      servers.push({ url: candidate.url, label: candidate.label })
+      servers.push({
+        url: candidate.url,
+        label: candidate.label,
+        ...(candidate.primary === true ? { primary: true } : {}),
+        ...(typeof candidate.lastSeen === 'number' ? { lastSeen: candidate.lastSeen } : {}),
+      })
     }
     return servers
   } catch {
@@ -122,6 +131,8 @@ function renderServers(
   servers: readonly SavedServer[],
   onOpen: (server: SavedServer) => void,
   onDelete: (server: SavedServer) => void,
+  onPrimary: (server: SavedServer) => void,
+  reachability: ReadonlyMap<string, 'unknown' | 'up' | 'down'>,
 ): void {
   const list = byId<HTMLUListElement>('servers')
   list.replaceChildren()
@@ -141,12 +152,27 @@ function renderServers(
     open.className = 'server-open'
     const label = document.createElement('span')
     label.className = 'server-label'
-    label.textContent = server.label
+    label.textContent = server.primary === true ? `${server.label} · основной` : server.label
     const url = document.createElement('span')
     url.className = 'server-url'
-    url.textContent = server.url
+    const state = reachability.get(server.url) ?? 'unknown'
+    const mark = state === 'up' ? ' ●' : state === 'down' ? ' ○' : ''
+    url.textContent = `${server.url}${mark}`
     open.append(label, url)
     open.addEventListener('click', () => onOpen(server))
+
+    if (server.primary !== true) {
+      const star = document.createElement('button')
+      star.type = 'button'
+      star.className = 'server-delete'
+      star.setAttribute('aria-label', `Сделать ${server.label} основным`)
+      star.textContent = '\u2605'
+      star.addEventListener('click', (event) => {
+        event.stopPropagation()
+        onPrimary(server)
+      })
+      row.append(star)
+    }
 
     const remove = document.createElement('button')
     remove.type = 'button'
@@ -167,6 +193,8 @@ function main(): void {
   const form = byId<HTMLFormElement>('connect-form')
 
   let servers = loadServers()
+  // Reachability of each stored Harness: the launcher shows it before a tap.
+  const reachability = new Map<string, 'unknown' | 'up' | 'down'>()
 
   const showStatus = (message: string, kind: 'error' | 'info'): void => {
     status.textContent = message
@@ -178,15 +206,55 @@ function main(): void {
     saveServers(servers)
   }
 
+  const primaryButton = byId<HTMLButtonElement>('open-primary')
+
   const refresh = (): void => {
-    renderServers(servers, openSaved, deleteSaved)
+    renderServers(servers, openSaved, deleteSaved, makePrimary, reachability)
+    const primary = servers.find(server => server.primary === true)
+    primaryButton.hidden = primary === undefined
+    if (primary !== undefined) primaryButton.textContent = `Открыть ${primary.label}`
   }
+
+  /** One Harness is primary: it is the entry the launcher offers first. */
+  const makePrimary = (server: SavedServer): void => {
+    servers = servers.map(item => ({ ...item, primary: item.url === server.url }))
+    persist()
+    refresh()
+  }
+
+  /**
+   * Probe every stored Harness without reading the answer: a cross-origin
+   * `no-cors` request only tells us the host answered at all, which is exactly
+   * the "is it running" signal the launcher needs.
+   */
+  const probeServers = async (): Promise<void> => {
+    await Promise.all(servers.map(async (server) => {
+      try {
+        await fetch(server.url, { mode: 'no-cors', signal: AbortSignal.timeout(4000) })
+        reachability.set(server.url, 'up')
+      } catch {
+        reachability.set(server.url, 'down')
+      }
+    }))
+    refresh()
+  }
+
+  // First entry becomes primary so the launcher always has a one-tap target.
+  if (servers.length > 0 && servers.every(server => server.primary !== true)) {
+    servers = servers.map((server, index) => (index === 0 ? { ...server, primary: true } : server))
+    persist()
+  }
+  refresh()
+  void probeServers()
 
   const remember = (target: ParsedServer): void => {
     const label = labelOf(target.url)
     const existing = servers.find(server => server.url === target.url)
+    const isFirst = servers.length === 0
     servers = [
-      existing ?? { url: target.url, label },
+      existing === undefined
+        ? { url: target.url, label, lastSeen: Date.now(), ...(isFirst ? { primary: true } : {}) }
+        : { ...existing, lastSeen: Date.now() },
       ...servers.filter(server => server.url !== target.url),
     ]
     persist()
@@ -264,8 +332,15 @@ function main(): void {
 
   function openSaved(server: SavedServer): void {
     showStatus(`Подключаюсь к ${server.label}…`, 'info')
+    servers = servers.map(item => (item.url === server.url ? { ...item, lastSeen: Date.now() } : item))
+    persist()
     void connect({ url: server.url }, '').catch(fail)
   }
+
+  primaryButton.addEventListener('click', () => {
+    const primary = servers.find(server => server.primary === true)
+    if (primary !== undefined) openSaved(primary)
+  })
 
   function deleteSaved(server: SavedServer): void {
     servers = servers.filter(item => item.url !== server.url)
