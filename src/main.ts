@@ -9,6 +9,7 @@ import './style.css'
 import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
 import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning'
+import { classifyScannedCode, prepareClaim } from './pair'
 
 interface SavedServer {
   readonly url: string
@@ -262,7 +263,12 @@ function main(): void {
   }
 
   /**
-   * Scan the QR the Harness panel shows and open its claim URL.
+   * Scan the QR the Harness panel shows and pair this device.
+   *
+   * The panel encodes an app-only payload (`DSHMOBILE1:<base64url JSON>`), not
+   * a URL: only this app can decode it, sign the claim with the device key and
+   * hand it to `<origin>/dsh-pair/claim#app=…`. A plain camera/scanner would
+   * just display the string, so a scanned ordinary URL is only a fallback.
    *
    * `scan()` runs the Google code scanner, which needs Play Services and its
    * barcode module. Where that is unavailable (AOSP builds, some vendor ROMs) the
@@ -277,9 +283,29 @@ function main(): void {
     let raw = await scanWithGoogleScanner()
     if (raw === undefined) raw = await scanWithPreview()
     if (raw === undefined) {
-      throw new Error('Сканер недоступен — вставьте ссылку из панели в поле «Адрес сервера»')
+      throw new Error('Сканер недоступен — вставьте адрес панели в поле «Адрес сервера»')
     }
 
+    const scanned = classifyScannedCode(raw)
+    if (scanned.kind === 'payload') {
+      showStatus('Спариваю устройство…', 'info')
+      const claim = await prepareClaim(scanned.payload, localStorage)
+      remember({ url: `${scanned.payload.origin}/` })
+      showStatus('Открываю подтверждение в панели…', 'info')
+      await openUrl(claim.url)
+      return
+    }
+
+    if (scanned.kind === 'legacy-claim') {
+      // A code minted by the previous panel: still a claim URL. It opens as
+      // before, but it carries no challenge, so tell the owner to update.
+      remember({ url: `${scanned.origin}/` })
+      showStatus('Код от старой панели — подключаюсь. Для безопасного спаривания обновите плагин', 'info')
+      await openUrl(scanned.url)
+      return
+    }
+
+    // Fallback: a plain Harness URL in the QR, as before app-only pairing.
     const target = parseServerInput(raw)
     remember({ url: `${new URL(target.url).origin}/` })
     showStatus('Спариваю устройство…', 'info')

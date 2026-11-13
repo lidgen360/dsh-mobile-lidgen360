@@ -179,15 +179,35 @@ pnpm exec capacitor-assets generate
 pnpm exec capacitor-assets generate --android --ios
 ```
 
-## Спаривание по QR
+## Спаривание по QR (только из приложения)
 
-Устройство можно не вводить адрес вручную, а спарить:
+QR в панели — не ссылка, а payload `DSHMOBILE1:<base64url JSON>` с полями
+`{v, code, origin, challenge, expiresAt, name}`. Обычная камера/сканер покажет
+только текст и подключить телефон не может: заявку подписывает ключ устройства.
 
 1. На хосте установлен плагин `dsh-pair-access`; владелец открывает
    `/dsh-pair/panel`, выбирает скоуп и получает QR с одноразовым кодом.
 2. В приложении — «Сканировать QR» (MLKit, нужен доступ к камере).
-3. Приложение открывает claim-URL, харнес выдаёт device-cookie и показывает
-   GUI с правами выбранного скоупа.
+3. Приложение разбирает payload, подписывает `dsh-pair-claim\n<code>\n<challenge>`
+   ключом P-256 (WebCrypto, хранится в localStorage launcher-страницы) и открывает
+   `<origin>/dsh-pair/claim#app=<base64url(JSON)>`, где JSON —
+   `{code, challenge, sig, pub, platform:"android", version, name}`.
+4. Харнес проверяет `challenge` и подпись, только затем выдаёт device-cookie и
+   показывает GUI с правами выбранного скоупа.
+
+Подпись — ECDSA P-256/SHA-256 в формате IEEE P1363 (raw r||s, 64 байта), не DER;
+публичный ключ — SPKI DER в base64url. Сервер должен проверять её с
+`dsaEncoding: 'ieee-p1363'`.
+
+Совместимость: старый QR с claim-URL (`/dsh-pair/claim?code=…`) по-прежнему
+открывается, но приложение подсказывает обновить панель — такие коды без `challenge`
+и без подписи устройства.
+
+Проверка протокола без телефона:
+
+```sh
+pnpm check:pair   # node --test scripts/check-pair.mjs
+```
 
 ![Приложение после спаривания](docs/app-paired-device.png)
 

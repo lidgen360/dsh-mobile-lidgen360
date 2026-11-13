@@ -34,6 +34,22 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!--
+		«Открыть приложение» on the browser-side claim page uses dshmobile://.
+		Pairing itself always happens inside the app; the link only reopens the
+		launcher.
+	-->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.deepseek.dsh.mobile</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>dshmobile</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

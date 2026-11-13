@@ -25,6 +25,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!--
+                The claim page served to a plain browser (opened by an ordinary
+                camera, for example) offers «Открыть приложение» as
+                dshmobile://. Pairing itself always happens inside the app: this
+                link only brings the launcher back to the foreground.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dshmobile" />
+            </intent-filter>
         </activity>
 
         <provider
