@@ -426,6 +426,33 @@ function main(): void {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
+    // В поле адреса иногда вставляют текст кода из панели (DSHMOBILE1:…):
+    // это не URL, но человек уже скопировал — ведём его тем же путём, что и сканер.
+    const typed = urlInput.value.trim()
+    if (typed.startsWith('DSHMOBILE1:') || typed.includes('/dsh-pair/claim')) {
+      try {
+        const scanned = classifyScannedCode(typed)
+        if (scanned.kind === 'payload') {
+          showStatus('Спариваю устройство…', 'info')
+          void (async () => {
+            const claim = await prepareClaim(scanned.payload, localStorage)
+            remember({ url: `${scanned.payload.origin}/` })
+            showStatus('Открываю подтверждение в панели…', 'info')
+            await openUrl(claim.url)
+          })().catch(fail)
+          return
+        }
+        if (scanned.kind === 'legacy-claim') {
+          remember({ url: `${scanned.origin}/` })
+          showStatus('Код от старой панели — подключаюсь', 'info')
+          void openUrl(scanned.url).catch(fail)
+          return
+        }
+      } catch (error) {
+        fail(error)
+        return
+      }
+    }
     let target: ParsedServer
     try {
       target = parseServerInput(urlInput.value)
