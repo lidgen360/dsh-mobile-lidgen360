@@ -18,6 +18,8 @@ interface SavedServer {
   readonly primary?: boolean
   /** Last time this Harness answered, so a stale entry is visible at a glance. */
   readonly lastSeen?: number
+  /** `lan` — локальная сеть, `tls` — домен сервера через интернет. */
+  readonly kind?: 'lan' | 'tls'
 }
 
 interface ParsedServer {
@@ -26,6 +28,7 @@ interface ParsedServer {
 }
 
 const STORAGE_KEY = 'dsh-mobile.servers.v1'
+const AUTO_OPEN_KEY = 'dsh-mobile.autoopen.v1'
 const MAX_SERVERS = 10
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -78,6 +81,9 @@ export function parseServerInput(input: string): ParsedServer {
     throw new Error('Некорректный адрес')
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Нужен http(s) адрес')
+  if (url.protocol === 'http:' && !isPrivateHost(url.hostname)) {
+    throw new Error('Внешний адрес сервера открывается только по https — иначе cookie устройства уйдёт в открытом виде')
+  }
   const token = url.searchParams.get('token') ?? undefined
   url.searchParams.delete('token')
   url.hash = ''
@@ -92,9 +98,26 @@ function firstValue(barcodes: readonly { rawValue?: string }[]): string | undefi
   return undefined
 }
 
+/**
+ * Локальный ли адрес: только для таких разрешаем обычный http.
+ * Внешний сервер обязан быть https, иначе cookie устройства уходит открытым текстом.
+ * @param hostname - имя хоста из URL.
+ * @returns true для loopback, частных диапазонов и .local.
+ */
+export function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase()
+  if (host === 'localhost' || host === '::1' || host.endsWith('.local')) return true
+  if (/^127\./.test(host)) return true
+  if (/^10\./.test(host)) return true
+  if (/^192\.168\./.test(host)) return true
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true
+  return false
+}
+
 function labelOf(url: string): string {
   try {
-    return new URL(url).host
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' ? `${parsed.host} · сервер` : `${parsed.host} · локально`
   } catch {
     return url
   }
@@ -248,13 +271,40 @@ function main(): void {
   refresh()
   void probeServers()
 
+  // Сервер вскоре будет всегда включён: по настройке сразу открываем основной харнес.
+  const autoOpen = byId<HTMLInputElement>('auto-open')
+  let autoOpenEnabled = false
+  try {
+    autoOpenEnabled = localStorage.getItem(AUTO_OPEN_KEY) === '1'
+  } catch {
+    autoOpenEnabled = false
+  }
+  autoOpen.checked = autoOpenEnabled
+  autoOpen.addEventListener('change', () => {
+    try {
+      localStorage.setItem(AUTO_OPEN_KEY, autoOpen.checked ? '1' : '0')
+    } catch {
+      /* настройка не сохранится — не повод ломать запуск */
+    }
+  })
+  const primaryForLaunch = servers.find(server => server.primary === true)
+  if (autoOpenEnabled && primaryForLaunch !== undefined) {
+    setTimeout(() => { openSaved(primaryForLaunch) }, 600)
+  }
+
   const remember = (target: ParsedServer): void => {
     const label = labelOf(target.url)
     const existing = servers.find(server => server.url === target.url)
     const isFirst = servers.length === 0
     servers = [
       existing === undefined
-        ? { url: target.url, label, lastSeen: Date.now(), ...(isFirst ? { primary: true } : {}) }
+        ? {
+            url: target.url,
+            label,
+            kind: target.url.startsWith('https:') ? 'tls' : 'lan',
+            lastSeen: Date.now(),
+            ...(isFirst ? { primary: true } : {}),
+          }
         : { ...existing, lastSeen: Date.now() },
       ...servers.filter(server => server.url !== target.url),
     ]
