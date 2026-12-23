@@ -18,7 +18,7 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: true,
     // The phone screen (dsh-mobile-ui) shows its server entry only in the app.
-    appendUserAgent: 'DSHMobile/1.7.0',
+    appendUserAgent: 'DSHMobile/1.7.1',
   },
 }
 

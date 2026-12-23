@@ -1,7 +1,7 @@
 {
   "name": "dsh-mobile",
   "private": true,
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Mobile client for DeepSeek Harness",
   "license": "MIT",
   "homepage": "https://dsh-mobile.lidogenerator.top/",
