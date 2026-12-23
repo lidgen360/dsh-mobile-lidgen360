@@ -6,7 +6,7 @@
 
 - Приложение переименовано в **Lidgen 360 DSH Mobile**; собственный пакет
   `top.lidogenerator.dshmobile` вместо `com.deepseek.dsh.mobile`.
-- Новый бренд Lidgen 360: иконка, splash и логотип launcher-интерфейса.
+- Фирменный кит Lidgen 360 сохранён; иконка, splash и логотип launcher пересобраны.
 - Добавлен дисклеймер: независимый клиент, не аффилирован с DeepSeek.
 - Версия Android 1.8.0 (versionCode 11); iOS bundle id обновлён.
 

@@ -200,31 +200,24 @@ pnpm build && pnpm preview  # http://localhost:4173
 
 ## Иконки и брендинг
 
-Иконка и splash собраны из собственного знака Lidgen 360:
+Иконка и splash собраны из фирменного знака Lidgen 360:
 
 ```sh
-# assets/icon.png 1024×1024, assets/splash.png 2732×2732
+# assets/icon.png 1024×1024
 pnpm exec capacitor-assets generate --android --ios
 ```
 
 ## Логотип
 
-Знак Lidgen 360 — лаймовая «L» с орбитами. Логотип DeepSeek в приложении не
-используется. Исходник знака: `Lidogenerator/design/logo-2026`.
+Фирменный знак Lidgen 360 — кит в профиль с выпученными глазами. Он же стоит на
+лендинге приложения. Логотип DeepSeek в приложении не используется.
 
 | Файл | Назначение |
 |---|---|
 | `assets/icon.png` | 1024×1024 для `@capacitor/assets` |
-| `assets/splash.png` | 2732×2732 для `@capacitor/assets` |
-| `assets/logo-mark.png` | знак для README и документов |
-| `public/logo-mark.png` | знак в launcher-интерфейсе |
-| `assets/logo.svg`, `assets/logo-mark.svg` | векторные копии знака |
-
-Иконки и splash собраны из мастера:
-
-```sh
-pnpm exec capacitor-assets generate --android --ios
-```
+| `assets/logo.svg` | векторный мастер (на белом фоне) |
+| `assets/logo-mark.svg` | марка без фона, тёмная |
+| `public/logo-mark-light.svg` | марка для тёмного интерфейса launcher |
 
 ## Спаривание по QR (только из приложения)
 
@@ -315,7 +308,7 @@ npm run check:servers # выбор адреса: LAN/публичный/резе
 
 ## Сделано в Lidgen 360
 
-[![Lidgen 360](assets/logo-mark.png)](https://lidogenerator.top/?utm_source=dsh-mobile&utm_medium=readme&utm_campaign=brand)
+[![Lidgen 360](assets/logo.svg)](https://lidogenerator.top/?utm_source=dsh-mobile&utm_medium=readme&utm_campaign=brand)
 
 Lidgen 360 DSH Mobile развивает команда [Lidgen 360](https://lidogenerator.top/?utm_source=dsh-mobile&utm_medium=readme&utm_campaign=brand) —
 сайты и лендинги, которые приносят клиентов.

@@ -182,10 +182,9 @@ button,
 
 .brand {
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 76px;
+  height: 43px;
   margin-bottom: 14px;
-  border-radius: 14px;
 }
 
 .head h1 {
