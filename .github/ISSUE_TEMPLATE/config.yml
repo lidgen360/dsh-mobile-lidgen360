@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🔒 Уязвимость (не публичный баг)
+    url: https://github.com/kvaziman85-dotcom/dsh-mobile/security/advisories/new
+    about: О проблемах безопасности и утечках ключей сообщайте приватно, пожалуйста
+  - name: Сайт и услуги Lidgen 360
+    url: https://lidogenerator.top/?utm_source=dsh-mobile&utm_medium=github&utm_campaign=feedback
+    about: Сайты, лендинги и ИИ-разработка

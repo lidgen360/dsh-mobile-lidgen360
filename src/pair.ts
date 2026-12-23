@@ -31,7 +31,14 @@ const CLOCK_SKEW_MS = 60_000
 export interface PairPayload {
   readonly v: 1
   readonly code: string
+  /** Address the owner paired from: the code's primary server address. */
   readonly origin: string
+  /**
+   * Same Harness at a second address (usually the public https one), handed
+   * over so the launcher can fall back when the primary stops answering —
+   * e.g. the phone left the home Wi-Fi.
+   */
+  readonly altOrigin?: string
   readonly challenge: string
   readonly expiresAt: number
   readonly name?: string
@@ -83,13 +90,32 @@ export function encodeBase64url(bytes: Uint8Array): string {
   return btoa(bytesToBinary(bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 }
 
+export function isPrivateHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (host === 'localhost' || host === '::1' || host.endsWith('.local')) return true
+  if (/^127\./.test(host)) return true
+  if (/^10\./.test(host)) return true
+  if (/^192\.168\./.test(host)) return true
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true
+  if (/^f[cd][0-9a-f]{2}:/.test(host)) return true
+  return false
+}
+
 export function decodeBase64url(text: string): Uint8Array {
-  const normalized = text.replaceAll('-', '+').replaceAll('_', '/')
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized) || normalized.length % 4 === 1) {
+  const trimmed = text.trim()
+  // Строго base64url: только A–Z a–z 0–9 - _ и максимум два знака '=' в конце.
+  if (!/^[A-Za-z0-9_-]*={0,2}$/.test(trimmed) || trimmed.length % 4 === 1) {
     throw new Error('повреждённая base64url-строка')
   }
+  const normalized = trimmed.replaceAll('-', '+').replaceAll('_', '/')
   const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
-  return binaryToBytes(atob(padded))
+  const bytes = binaryToBytes(atob(padded))
+  // Неканонические строки (лишние биты в последнем символе) декодируются в те же
+  // байты — сравниваем перекодировку, чтобы такие входы отвергались.
+  if (encodeBase64url(bytes) !== trimmed.replace(/=+$/, '')) {
+    throw new Error('повреждённая base64url-строка')
+  }
+  return bytes
 }
 
 function encodeUtf8(text: string): Uint8Array<ArrayBuffer> {
@@ -112,6 +138,24 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''
+}
+
+/**
+ * Validate the optional second address of a pairing code. A broken fallback is
+ * ignored instead of blocking pairing: the primary address still works.
+ * @param value - raw `altOrigin`/`tunnelOrigin` from the payload.
+ * @returns normalized origin, or undefined.
+ */
+function optionalOrigin(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  try {
+    const url = new URL(value.trim())
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
+    if (url.protocol === 'http:' && !isPrivateHostname(url.hostname)) return undefined
+    return url.origin
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -174,14 +218,22 @@ export function parsePairPayload(raw: string): PairPayload {
   if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') {
     throw new Error('В коде спаривания указан неверный адрес сервера')
   }
+  // Внешний сервер обязан быть https: иначе claim и cookie устройства уходят открытым текстом.
+  if (originUrl.protocol === 'http:' && !isPrivateHostname(originUrl.hostname)) {
+    throw new Error('Внешний сервер открывается только по https — иначе доступ уйдёт в открытом виде')
+  }
   if (Date.now() > expiresAt + CLOCK_SKEW_MS) {
     throw new Error('Срок действия кода истёк — создайте новый в панели')
   }
 
+  // `tunnelOrigin` is the field the older panel filled in; read both so a code
+  // minted by either version carries its fallback address.
+  const alt = optionalOrigin(decoded.altOrigin) ?? optionalOrigin(decoded.tunnelOrigin)
   return {
     v: 1,
     code,
     origin: originUrl.origin,
+    ...(alt !== undefined && alt !== originUrl.origin ? { altOrigin: alt } : {}),
     challenge,
     expiresAt,
     ...(nonEmptyString(decoded.name) ? { name: decoded.name.trim() } : {}),
@@ -244,9 +296,10 @@ async function createDeviceKey(store: KeyStore): Promise<DeviceKey> {
   const pub = encodeBase64url(spki)
   try {
     store.setItem(DEVICE_KEY_STORAGE, JSON.stringify({ jwk, pub } satisfies StoredDeviceKey))
-  } catch {
-    // Private storage may refuse the write (quota/private mode); this launch
-    // still signs, the key is just regenerated next time.
+  } catch (error) {
+    // Раньше молчали: ключ терялся при перезапуске, и устройство переставало
+    // подходить к уже выданному доступу. Теперь человек видит причину.
+    throw new Error(`Не удалось сохранить ключ устройства: ${(error as Error).message}`)
   }
   return { privateKey: pair.privateKey, publicKey, pub }
 }
@@ -277,7 +330,17 @@ async function importStoredDeviceKey(store: KeyStore, stored: StoredDeviceKey): 
  * Load the device key from the launcher's localStorage, generating it once.
  * Public key: SPKI DER, base64url.
  */
+let deviceKeyInFlight: Promise<DeviceKey> | undefined
+
 export async function loadOrCreateDeviceKey(store: KeyStore): Promise<DeviceKey> {
+  // Двойной тап «сканировать» или гонка двух экранов иначе создают два ключа:
+  // заявка уходит с одним, а в хранилище остаётся другой — устройство «теряется».
+  if (deviceKeyInFlight !== undefined) return deviceKeyInFlight
+  deviceKeyInFlight = loadOrCreateDeviceKeyOnce(store).finally(() => { deviceKeyInFlight = undefined })
+  return deviceKeyInFlight
+}
+
+async function loadOrCreateDeviceKeyOnce(store: KeyStore): Promise<DeviceKey> {
   let stored: StoredDeviceKey | undefined
   try {
     const raw = store.getItem(DEVICE_KEY_STORAGE)

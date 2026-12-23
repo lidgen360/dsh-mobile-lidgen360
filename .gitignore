@@ -22,3 +22,15 @@ artifacts/
 # Release signing material
 keystore/*.jks
 keystore/keystore.properties
+
+# Local machine paths and internal store submission material
+android/local.properties
+android/local.properties.bak-*
+local.properties
+store/MODERATION-ACCESS.md
+store/artifacts/
+store/
+*.aab
+
+# Internal review notes with known-issue analysis
+docs/review-baidu-2026-12-04.md

@@ -1,14 +1,24 @@
 {
   "name": "dsh-mobile",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.7.0",
   "description": "Mobile client for DeepSeek Harness",
+  "license": "MIT",
+  "homepage": "https://dsh-mobile.lidogenerator.top/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kvaziman85-dotcom/dsh-mobile-lidgen360.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kvaziman85-dotcom/dsh-mobile-lidgen360/issues"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "check:pair": "node --test scripts/check-pair.mjs",
+    "check:servers": "node --test scripts/check-servers.mjs",
     "cap:sync": "cap sync",
     "android:add": "cap add android",
     "ios:add": "cap add ios",
@@ -17,7 +27,8 @@
     "android:apk": "bash scripts/build-android.sh",
     "android:studio": "open -a \"Android Studio\" android",
     "hotfix:installed-dsh": "bash scripts/hotfix-installed-dsh.sh",
-    "android:release": "bash scripts/build-android.sh --release"
+    "android:release": "bash scripts/build-android.sh --release",
+    "check": "npm run check:pair && npm run check:servers"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.2",

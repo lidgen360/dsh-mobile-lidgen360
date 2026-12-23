@@ -74,6 +74,35 @@ test('payload: origin is normalised to an origin', () => {
   assert.equal(parsed.origin, 'https://dsh.example.ts.net')
 })
 
+test('payload: the public fallback address is carried through', () => {
+  // One Harness, two addresses: the app must remember both so the phone keeps
+  // working after it leaves the home Wi-Fi.
+  const parsed = parsePairPayload(payloadQr(payload({
+    origin: 'http://192.168.0.110:3081',
+    altOrigin: 'https://tim.lidogenerator.top',
+  })))
+  assert.equal(parsed.origin, 'http://192.168.0.110:3081')
+  assert.equal(parsed.altOrigin, 'https://tim.lidogenerator.top')
+})
+
+test('payload: the older tunnelOrigin field still counts as the fallback', () => {
+  const parsed = parsePairPayload(payloadQr(payload({ tunnelOrigin: 'https://home.example.ts.net/' })))
+  assert.equal(parsed.altOrigin, 'https://home.example.ts.net')
+})
+
+test('payload: a broken fallback is ignored, pairing still works', () => {
+  for (const altOrigin of ['not a url', 'ftp://host/', 'http://public.example.com', '']) {
+    const parsed = parsePairPayload(payloadQr(payload({ altOrigin })))
+    assert.equal(parsed.altOrigin, undefined, `altOrigin ${JSON.stringify(altOrigin)} must be dropped`)
+    assert.equal(parsed.origin, 'http://192.168.43.119:3090')
+  }
+})
+
+test('payload: a fallback equal to the primary is not duplicated', () => {
+  const parsed = parsePairPayload(payloadQr(payload({ altOrigin: 'http://192.168.43.119:3090/' })))
+  assert.equal(parsed.altOrigin, undefined)
+})
+
 test('payload: missing name is allowed', () => {
   const value = payload()
   delete value.name

@@ -6,30 +6,39 @@
  * ordinary `dsh web` GUI; the app only supplies entry and storage.
  */
 import './style.css'
-import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
 import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning'
+import { registerPlugin } from '@capacitor/core'
+
+/** Нативный обмен token→cookie: см. AuthCookiePlugin.java. */
+const AuthCookie = registerPlugin<{ exchange(options: { url: string }): Promise<{ ok: boolean; origin: string }> }>('AuthCookie')
+/** Launcher → native configuration; unavailable in a plain browser. */
+const MobileBridge = registerPlugin<{ setTrustedOrigins(options: { origins: string }): Promise<{ ok: boolean }> }>('MobileBridge')
 import { classifyScannedCode, prepareClaim } from './pair'
-
-interface SavedServer {
-  readonly url: string
-  readonly label: string
-  /** The Harness the launcher opens first; exactly one entry carries it. */
-  readonly primary?: boolean
-  /** Last time this Harness answered, so a stale entry is visible at a glance. */
-  readonly lastSeen?: number
-  /** `lan` — локальная сеть, `tls` — домен сервера через интернет. */
-  readonly kind?: 'lan' | 'tls'
-}
-
-interface ParsedServer {
-  readonly url: string
-  readonly token?: string
-}
+import {
+  candidateUrls,
+  isPrivateHost,
+  normalizeUrl,
+  parseSavedServers,
+  preferredAnswered,
+  upsertServer,
+  withAnswer,
+  type ParsedServer,
+  type SavedServer,
+} from './servers'
 
 const STORAGE_KEY = 'dsh-mobile.servers.v1'
-const AUTO_OPEN_KEY = 'dsh-mobile.autoopen.v1'
 const MAX_SERVERS = 10
+
+/**
+ * Pairing payload → saved entry target: the paired origin plus, when the panel
+ * handed it over, the public address of the same Harness as a fallback.
+ */
+function withAlternative(origin: string, alt: string | undefined): { url: string; alt?: string } {
+  const primary = `${origin.replace(/\/+$/, '')}/`
+  if (alt === undefined || alt.trim() === '') return { url: primary }
+  return { url: primary, alt: `${alt.trim().replace(/\/+$/, '')}/` }
+}
 
 function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id)
@@ -39,23 +48,9 @@ function byId<T extends HTMLElement>(id: string): T {
 
 function loadServers(): SavedServer[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw === null) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    const servers: SavedServer[] = []
-    for (const item of parsed) {
-      if (typeof item !== 'object' || item === null) continue
-      const candidate = item as { url?: unknown; label?: unknown; primary?: unknown; lastSeen?: unknown }
-      if (typeof candidate.url !== 'string' || typeof candidate.label !== 'string') continue
-      servers.push({
-        url: candidate.url,
-        label: candidate.label,
-        ...(candidate.primary === true ? { primary: true } : {}),
-        ...(typeof candidate.lastSeen === 'number' ? { lastSeen: candidate.lastSeen } : {}),
-      })
-    }
-    return servers
+    // Хранилище может держать и старый формат (без alt/lastGood): разбор
+    // дополняет запись, а не падает на ней.
+    return parseSavedServers(localStorage.getItem(STORAGE_KEY))
   } catch {
     return []
   }
@@ -87,7 +82,9 @@ export function parseServerInput(input: string): ParsedServer {
   const token = url.searchParams.get('token') ?? undefined
   url.searchParams.delete('token')
   url.hash = ''
-  return token === undefined ? { url: url.toString() } : { url: url.toString(), token }
+  const normalized = normalizeUrl(url.toString())
+  if (normalized === undefined) throw new Error('Некорректный адрес')
+  return token === undefined ? { url: normalized } : { url: normalized, token }
 }
 
 function firstValue(barcodes: readonly { rawValue?: string }[]): string | undefined {
@@ -96,31 +93,6 @@ function firstValue(barcodes: readonly { rawValue?: string }[]): string | undefi
     if (typeof value === 'string' && value !== '') return value
   }
   return undefined
-}
-
-/**
- * Локальный ли адрес: только для таких разрешаем обычный http.
- * Внешний сервер обязан быть https, иначе cookie устройства уходит открытым текстом.
- * @param hostname - имя хоста из URL.
- * @returns true для loopback, частных диапазонов и .local.
- */
-export function isPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase()
-  if (host === 'localhost' || host === '::1' || host.endsWith('.local')) return true
-  if (/^127\./.test(host)) return true
-  if (/^10\./.test(host)) return true
-  if (/^192\.168\./.test(host)) return true
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true
-  return false
-}
-
-function labelOf(url: string): string {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'https:' ? `${parsed.host} · сервер` : `${parsed.host} · локально`
-  } catch {
-    return url
-  }
 }
 
 /** Build the URL the browser should open for one parsed server. */
@@ -140,15 +112,43 @@ function destinationFor(target: ParsedServer, tokenOverride: string): string {
  * in-app browser also gives a reliable way back to the launcher.
  */
 async function openUrl(destination: string): Promise<void> {
+  // 04.12.2026: раньше здесь был Browser.open (Chrome Custom Tab). Токен-вход в
+  // Custom Tab не доезжал до веб-приложения: сервер отвечал 401, потому что cookie
+  // сессии оставалась в контексте Custom Tab, а не в WebView приложения. Проверено
+  // на двух телефонах. Теперь вход идёт в собственном WebView приложения — там же
+  // лежит cookie, поэтому следующие запросы авторизованы.
   if (Capacitor.isNativePlatform()) {
-    await Browser.open({ url: destination, presentationStyle: 'fullscreen' })
+    window.location.assign(destination)
     return
   }
   window.location.assign(destination)
 }
 
+/**
+ * Обменять token-URL на cookie до открытия GUI.
+ *
+ * В WebView cookie из ответа 303 не успевает примениться к следующему запросу —
+ * сервер отдаёт 401 (проверено сниффером 04.12.2026). Нативный плагин делает
+ * запрос сам и кладёт Set-Cookie в CookieManager до навигации.
+ */
+async function preAuth(destination: string): Promise<string> {
+  const parsed = new URL(destination)
+  if (!parsed.searchParams.has('token')) return destination
+  const origin = `${parsed.protocol}//${parsed.host}/`
+  try {
+    await AuthCookie.exchange({ url: parsed.toString() })
+  } catch {
+    // Если плагин недоступен (старый билд/веб), идём как раньше — но тогда возможен 401.
+  }
+  return origin
+}
+
 async function connect(target: ParsedServer, tokenOverride: string): Promise<void> {
-  await openUrl(destinationFor(target, tokenOverride))
+  const destination = destinationFor(target, tokenOverride)
+  // В WebView cookie из ответа 303 на следующем запросе ещё не видна: сервер отдаёт 401.
+  // Поэтому сначала явно забираем token запросом (cookie оседает в WebView), затем идём в GUI.
+  const entry = await preAuth(destination)
+  await openUrl(entry)
 }
 
 function renderServers(
@@ -163,7 +163,7 @@ function renderServers(
   if (servers.length === 0) {
     const empty = document.createElement('li')
     empty.className = 'empty'
-    empty.textContent = 'Сохранённых серверов пока нет'
+    empty.textContent = 'Серверов пока нет — добавьте первый'
     list.append(empty)
     return
   }
@@ -179,10 +179,26 @@ function renderServers(
     label.textContent = server.primary === true ? `${server.label} · основной` : server.label
     const url = document.createElement('span')
     url.className = 'server-url'
-    const state = reachability.get(server.url) ?? 'unknown'
+    // Один харнес может жить на двух адресах: отмечаем тот, что отвечает.
+    const candidates = candidateUrls(server)
+    const answering = candidates.find(candidate => reachability.get(candidate) === 'up')
+    const state = answering !== undefined
+      ? 'up'
+      : candidates.every(candidate => reachability.get(candidate) === 'down') ? 'down' : 'unknown'
     const mark = state === 'up' ? ' ●' : state === 'down' ? ' ○' : ''
-    url.textContent = `${server.url}${mark}`
+    url.textContent = `${answering ?? server.url}${mark}`
     open.append(label, url)
+    if (answering !== undefined && answering !== server.url) {
+      const paired = document.createElement('span')
+      paired.className = 'server-url'
+      paired.textContent = `спарен как ${server.url}`
+      open.append(paired)
+    } else if (server.alt !== undefined) {
+      const alt = document.createElement('span')
+      alt.className = 'server-url'
+      alt.textContent = `резерв: ${server.alt}`
+      open.append(alt)
+    }
     open.addEventListener('click', () => onOpen(server))
 
     if (server.primary !== true) {
@@ -211,13 +227,36 @@ function renderServers(
 }
 
 function main(): void {
+  const app = byId<HTMLElement>('app')
   const urlInput = byId<HTMLInputElement>('server-url')
   const tokenInput = byId<HTMLInputElement>('server-token')
   const status = byId<HTMLParagraphElement>('status')
   const form = byId<HTMLFormElement>('connect-form')
+  const bootStatus = byId<HTMLParagraphElement>('boot-status')
+  const bootSpinner = byId<HTMLElement>('boot-spinner')
+  const bootActions = byId<HTMLDivElement>('boot-actions')
+  const settingsDone = byId<HTMLButtonElement>('settings-done')
+  const onboardingSlot = byId<HTMLElement>('onboarding-slot')
+  const settingsSlot = byId<HTMLElement>('settings-slot')
 
   let servers = loadServers()
-  // Reachability of each stored Harness: the launcher shows it before a tap.
+  // Origins allowed to use the native voice bridge. Updated with every saved
+  // server change so a foreign page in the WebView cannot open the microphone.
+  const syncTrustedOrigins = (): void => {
+    if (!Capacitor.isNativePlatform()) return
+    const origins = new Set<string>()
+    for (const server of servers) {
+      for (const url of candidateUrls(server)) {
+        try { origins.add(new URL(url).origin) } catch { /* unusable address */ }
+      }
+    }
+    try {
+      void MobileBridge.setTrustedOrigins({ origins: [...origins].join('\n') })
+    } catch {
+      /* old build without the bridge: voice falls back to the web path */
+    }
+  }
+  // Reachability of each stored Harness: the settings list shows it before a tap.
   const reachability = new Map<string, 'unknown' | 'up' | 'down'>()
 
   const showStatus = (message: string, kind: 'error' | 'info'): void => {
@@ -225,25 +264,57 @@ function main(): void {
     status.dataset.kind = kind
   }
 
+  const showBoot = (message: string, kind: 'error' | 'info'): void => {
+    bootStatus.textContent = message
+    bootStatus.dataset.kind = kind
+    bootSpinner.hidden = kind === 'error'
+  }
+
+  const fail = (error: unknown): void => {
+    showStatus(error instanceof Error ? error.message : 'Ошибка', 'error')
+  }
+
   const persist = (): void => {
     servers = servers.slice(0, MAX_SERVERS)
     saveServers(servers)
+    syncTrustedOrigins()
   }
 
-  const primaryButton = byId<HTMLButtonElement>('open-primary')
+  const primaryOf = (): SavedServer | undefined => servers.find(server => server.primary === true)
 
   const refresh = (): void => {
-    renderServers(servers, openSaved, deleteSaved, makePrimary, reachability)
-    const primary = servers.find(server => server.primary === true)
-    primaryButton.hidden = primary === undefined
-    if (primary !== undefined) primaryButton.textContent = `Открыть ${primary.label}`
+    renderServers(servers, selectSaved, deleteSaved, makePrimary, reachability)
+    settingsDone.disabled = primaryOf() === undefined
   }
 
-  /** One Harness is primary: it is the entry the launcher offers first. */
+  /** Always exactly one primary while at least one server exists. */
+  const ensurePrimary = (): void => {
+    if (servers.length > 0 && !servers.some(server => server.primary === true)) {
+      servers = servers.map((server, index) => (index === 0 ? { ...server, primary: true } : server))
+      persist()
+    }
+  }
+
+  /**
+   * One screen at a time. The connect form is shared: it lives in the
+   * onboarding view on first run and under «Подключить сервер» in settings.
+   */
+  const showView = (view: 'boot' | 'onboarding' | 'settings'): void => {
+    app.dataset.view = view
+    for (const section of document.querySelectorAll<HTMLElement>('.view')) {
+      section.hidden = section.dataset.view !== view
+    }
+    const slot = view === 'settings' ? settingsSlot : view === 'onboarding' ? onboardingSlot : null
+    if (slot !== null) slot.append(form)
+    form.hidden = slot === null
+  }
+
+  /** One Harness is primary: it is the entry the launcher opens on launch. */
   const makePrimary = (server: SavedServer): void => {
     servers = servers.map(item => ({ ...item, primary: item.url === server.url }))
     persist()
     refresh()
+    showStatus(`Основной сервер — ${server.label}`, 'info')
   }
 
   /**
@@ -251,63 +322,40 @@ function main(): void {
    * `no-cors` request only tells us the host answered at all, which is exactly
    * the "is it running" signal the launcher needs.
    */
+  const probeOne = async (url: string, timeoutMs = 4000): Promise<boolean> => {
+    try {
+      await fetch(url, {
+        mode: 'no-cors',
+        signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined,
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
   const probeServers = async (): Promise<void> => {
-    await Promise.all(servers.map(async (server) => {
-      try {
-        await fetch(server.url, { mode: 'no-cors', signal: AbortSignal.timeout(4000) })
-        reachability.set(server.url, 'up')
-      } catch {
-        reachability.set(server.url, 'down')
-      }
+    const urls = new Set<string>()
+    for (const server of servers) for (const url of candidateUrls(server)) urls.add(url)
+    await Promise.all([...urls].map(async (url) => {
+      reachability.set(url, (await probeOne(url)) ? 'up' : 'down')
     }))
     refresh()
   }
 
-  // First entry becomes primary so the launcher always has a one-tap target.
-  if (servers.length > 0 && servers.every(server => server.primary !== true)) {
-    servers = servers.map((server, index) => (index === 0 ? { ...server, primary: true } : server))
-    persist()
-  }
-  refresh()
-  void probeServers()
-
-  // Сервер вскоре будет всегда включён: по настройке сразу открываем основной харнес.
-  const autoOpen = byId<HTMLInputElement>('auto-open')
-  let autoOpenEnabled = false
-  try {
-    autoOpenEnabled = localStorage.getItem(AUTO_OPEN_KEY) === '1'
-  } catch {
-    autoOpenEnabled = false
-  }
-  autoOpen.checked = autoOpenEnabled
-  autoOpen.addEventListener('change', () => {
-    try {
-      localStorage.setItem(AUTO_OPEN_KEY, autoOpen.checked ? '1' : '0')
-    } catch {
-      /* настройка не сохранится — не повод ломать запуск */
-    }
-  })
-  const primaryForLaunch = servers.find(server => server.primary === true)
-  if (autoOpenEnabled && primaryForLaunch !== undefined) {
-    setTimeout(() => { openSaved(primaryForLaunch) }, 600)
-  }
-
-  const remember = (target: ParsedServer): void => {
-    const label = labelOf(target.url)
-    const existing = servers.find(server => server.url === target.url)
-    const isFirst = servers.length === 0
-    servers = [
-      existing === undefined
-        ? {
-            url: target.url,
-            label,
-            kind: target.url.startsWith('https:') ? 'tls' : 'lan',
-            lastSeen: Date.now(),
-            ...(isFirst ? { primary: true } : {}),
-          }
-        : { ...existing, lastSeen: Date.now() },
-      ...servers.filter(server => server.url !== target.url),
-    ]
+  /**
+   * Save the Harness just paired or typed. A pairing code may hand over two
+   * addresses of the same Harness — the primary and a public fallback — and both
+   * stay on one entry. The server the owner just connected to becomes primary,
+   * so the next launch opens it without asking.
+   */
+  const remember = (target: { url: string; alt?: string }): void => {
+    servers = upsertServer(servers, target, Date.now())
+    servers = servers.map((item, index) => (
+      index === 0
+        ? { ...item, primary: true }
+        : (item.primary === true ? { ...item, primary: false } : item)
+    ))
     persist()
     refresh()
   }
@@ -340,7 +388,7 @@ function main(): void {
     if (scanned.kind === 'payload') {
       showStatus('Спариваю устройство…', 'info')
       const claim = await prepareClaim(scanned.payload, localStorage)
-      remember({ url: `${scanned.payload.origin}/` })
+      remember(withAlternative(scanned.payload.origin, scanned.payload.altOrigin))
       showStatus('Открываю подтверждение в панели…', 'info')
       await openUrl(claim.url)
       return
@@ -402,26 +450,100 @@ function main(): void {
     }
   }
 
-  const fail = (error: unknown): void => {
-    showStatus(error instanceof Error ? error.message : 'Ошибка', 'error')
+  /**
+   * Адрес, который сейчас отвечает. Пробы идут параллельно: дома LAN отвечает
+   * за миллисекунды, публичный адрес — чуть позже; из-за дома LAN в приоритете.
+   */
+  async function pickAnswered(candidates: readonly string[], timeoutMs = 2500): Promise<string | undefined> {
+    const results = await Promise.all(candidates.map(async url => ({ url, up: await probeOne(url, timeoutMs) })))
+    const answered = results.filter(result => result.up).map(result => result.url)
+    return preferredAnswered(answered)
   }
 
-  function openSaved(server: SavedServer): void {
-    showStatus(`Подключаюсь к ${server.label}…`, 'info')
-    servers = servers.map(item => (item.url === server.url ? { ...item, lastSeen: Date.now() } : item))
+  /**
+   * Open a stored Harness. From the boot screen there is no form: a failure
+   * shows «Повторить» and «Настройки» instead of the server chooser.
+   */
+  function openSaved(server: SavedServer, fromBoot = false): void {
+    const candidates = candidateUrls(server)
+    if (fromBoot) {
+      showView('boot')
+      bootActions.hidden = true
+      showBoot(`Подключаюсь к ${server.label}…`, 'info')
+    } else {
+      showStatus(`Подключаюсь к ${server.label}…`, 'info')
+    }
+    void (async () => {
+      // У одного харнеса бывает два адреса: LAN и публичный. Открываем тот,
+      // что отвечает сейчас, и запоминаем его — иначе телефон вне дома просто
+      // покажет ошибку страницы вместо чатов.
+      const answered = await pickAnswered(candidates)
+      if (answered === undefined) {
+        for (const url of candidates) reachability.set(url, 'down')
+        refresh()
+        const message = `Ни один адрес не ответил: ${candidates.join(' и ')}. Проверьте, что харнес запущен и телефон в сети.`
+        if (fromBoot) {
+          bootActions.hidden = false
+          showBoot(message, 'error')
+        } else {
+          showStatus(message, 'error')
+        }
+        return
+      }
+      servers = servers.map(item => (item === server ? withAnswer(item, answered, Date.now()) : item))
+      persist()
+      refresh()
+      if (fromBoot) showBoot(`Харнес отвечает: ${answered}. Открываю…`, 'info')
+      else showStatus(`Харнес отвечает: ${answered}`, 'info')
+      await connect({ url: answered }, '')
+    })().catch((error) => {
+      if (fromBoot) {
+        bootActions.hidden = false
+        showBoot(error instanceof Error ? error.message : 'Ошибка подключения', 'error')
+      } else {
+        fail(error)
+      }
+    })
+  }
+
+  function selectSaved(server: SavedServer): void {
+    servers = servers.map(item => ({ ...item, primary: item.url === server.url }))
     persist()
-    void connect({ url: server.url }, '').catch(fail)
+    refresh()
+    openSaved(server)
   }
-
-  primaryButton.addEventListener('click', () => {
-    const primary = servers.find(server => server.primary === true)
-    if (primary !== undefined) openSaved(primary)
-  })
 
   function deleteSaved(server: SavedServer): void {
     servers = servers.filter(item => item.url !== server.url)
+    if (servers.length > 0) ensurePrimary()
     persist()
     refresh()
+    showStatus(servers.length === 0 ? 'Серверов не осталось — добавьте новый.' : 'Сервер удалён', 'info')
+  }
+
+  const openSettings = (): void => {
+    showView('settings')
+    showStatus('', 'info')
+    refresh()
+    void probeServers()
+  }
+
+  /** The launch screen only waits and then opens the primary; no chooser. */
+  function startLaunch(): void {
+    ensurePrimary()
+    syncTrustedOrigins()
+    refresh()
+    const requestedSettings = new URLSearchParams(location.search).get('view') === 'settings' || location.hash === '#settings'
+    if (requestedSettings) {
+      openSettings()
+      return
+    }
+    const primary = primaryOf()
+    if (primary === undefined) {
+      showView('onboarding')
+      return
+    }
+    openSaved(primary, true)
   }
 
   form.addEventListener('submit', (event) => {
@@ -436,7 +558,7 @@ function main(): void {
           showStatus('Спариваю устройство…', 'info')
           void (async () => {
             const claim = await prepareClaim(scanned.payload, localStorage)
-            remember({ url: `${scanned.payload.origin}/` })
+            remember(withAlternative(scanned.payload.origin, scanned.payload.altOrigin))
             showStatus('Открываю подтверждение в панели…', 'info')
             await openUrl(claim.url)
           })().catch(fail)
@@ -471,11 +593,22 @@ function main(): void {
     void scanQr().catch(fail)
   })
 
-  if (servers.length > 0) {
-    urlInput.value = servers[0].url
-    showStatus('Выберите сохранённый сервер или введите новый адрес', 'info')
-  }
-  refresh()
+  const bootRetry = byId<HTMLButtonElement>('boot-retry')
+  bootRetry.addEventListener('click', () => {
+    const primary = primaryOf()
+    if (primary !== undefined) openSaved(primary, true)
+    else showView('onboarding')
+  })
+
+  const bootSettings = byId<HTMLButtonElement>('boot-settings')
+  bootSettings.addEventListener('click', openSettings)
+
+  settingsDone.addEventListener('click', () => {
+    const primary = primaryOf()
+    if (primary !== undefined) openSaved(primary, true)
+  })
+
+  startLaunch()
 }
 
 main()

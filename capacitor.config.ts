@@ -2,8 +2,8 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 /**
  * The app is a thin shell: the Harness Host stays on the laptop or server and
- * the WebView loads that Host's ordinary `dsh web` GUI. The user picks the
- * address in the launcher, so navigation must be allowed to any authority.
+ * the WebView loads that Host's ordinary `dsh web` GUI. The stored primary
+ * Harness opens at launch, so navigation must be allowed to any authority.
  */
 const config: CapacitorConfig = {
   appId: 'com.deepseek.dsh.mobile',
@@ -17,6 +17,8 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: true,
+    // The phone screen (dsh-mobile-ui) shows its server entry only in the app.
+    appendUserAgent: 'DSHMobile/1.7.0',
   },
 }
 
