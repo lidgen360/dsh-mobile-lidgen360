@@ -7,10 +7,10 @@
   "homepage": "https://dsh-mobile.lidogenerator.top/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kvaziman85-dotcom/dsh-mobile-lidgen360.git"
+    "url": "https://github.com/lidgen360/dsh-mobile-lidgen360.git"
   },
   "bugs": {
-    "url": "https://github.com/kvaziman85-dotcom/dsh-mobile-lidgen360/issues"
+    "url": "https://github.com/lidgen360/dsh-mobile-lidgen360/issues"
   },
   "type": "module",
   "scripts": {

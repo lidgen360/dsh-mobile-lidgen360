@@ -7,7 +7,7 @@ DSH Mobile — клиент к вашему DeepSeek Harness. Секреты (к
 
 **Не создавайте публичный issue.** Используйте приватный канал:
 
-- **Private Vulnerability Reporting:** https://github.com/kvaziman85-dotcom/dsh-mobile/security/advisories/new
+- **Private Vulnerability Reporting:** https://github.com/lidgen360/dsh-mobile/security/advisories/new
 - если вкладка Security недоступна, напишите на hello@lidogenerator.top с темой «DSH Mobile security».
 
 В отчёте: версию приложения и DeepSeek Harness, модель телефона и Android, шаги воспроизведения

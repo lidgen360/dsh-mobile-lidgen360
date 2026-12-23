@@ -4,9 +4,9 @@
 или сервере. Приложение — тонкий клиент: харнес остаётся на хосте, а телефон
 управляет им через обычный Web GUI в WebView.
 
-[Скачать APK](https://github.com/kvaziman85-dotcom/dsh-mobile-lidgen360/releases) ·
+[Скачать APK](https://github.com/lidgen360/dsh-mobile-lidgen360/releases) ·
 [Сайт](https://dsh-mobile.lidogenerator.top/) ·
-[Issues и обратная связь](https://github.com/kvaziman85-dotcom/dsh-mobile-lidgen360/issues)
+[Issues и обратная связь](https://github.com/lidgen360/dsh-mobile-lidgen360/issues)
 
 Список чатов, стриминг ответов, отправка и остановка, форк, approvals, файлы,
 терминал и настройки — это тот же интерфейс `dsh web`, поэтому отдельной
@@ -291,10 +291,10 @@ npm run check:servers # выбор адреса: LAN/публичный/резе
 
 ## Нашли баг?
 
-Если что-то не работает или ведёт себя странно, [создайте issue](https://github.com/kvaziman85-dotcom/dsh-mobile-lidgen360/issues/new?template=bug_report.md).
+Если что-то не работает или ведёт себя странно, [создайте issue](https://github.com/lidgen360/dsh-mobile-lidgen360/issues/new?template=bug_report.md).
 Приложите скриншот, версию приложения и Android, шаги до ошибки и текст ошибки или лог:
 так починим быстрее. Идеи и вопросы тоже приветствуются в
-[Issues](https://github.com/kvaziman85-dotcom/dsh-mobile-lidgen360/issues).
+[Issues](https://github.com/lidgen360/dsh-mobile-lidgen360/issues).
 
 > Уязвимости и утечки ключей не в Issues, а приватно: [SECURITY.md](SECURITY.md).
 
@@ -303,13 +303,13 @@ npm run check:servers # выбор адреса: LAN/публичный/резе
 | Компонент | Репозиторий | Что делает |
 |---|---|---|
 | Приложение | этот репозиторий | Android-клиент: вход, серверы, QR, обновление, голос |
-| Телефонный экран | [dsh-mobile-ui](https://github.com/kvaziman85-dotcom/dsh-mobile-ui) | чаты, approvals, вложения, голос и канбан на телефоне |
-| Доступ к серверу | [dsh-pair-access](https://github.com/kvaziman85-dotcom/dsh-pair-access) | спаривание по QR, скоупы, песочница, отзыв устройств |
-| Консоль | [dsh-mobile-console](https://github.com/kvaziman85-dotcom/dsh-mobile-console) | устройства, бэкапы и сервер в подвале харнеса |
+| Телефонный экран | [dsh-mobile-ui](https://github.com/lidgen360/dsh-mobile-ui) | чаты, approvals, вложения, голос и канбан на телефоне |
+| Доступ к серверу | [dsh-pair-access](https://github.com/lidgen360/dsh-pair-access) | спаривание по QR, скоупы, песочница, отзыв устройств |
+| Консоль | [dsh-mobile-console](https://github.com/lidgen360/dsh-mobile-console) | устройства, бэкапы и сервер в подвале харнеса |
 
 Установка на сервер одной командой и подробные шаги: [сайт](https://dsh-mobile.lidogenerator.top/#install),
-[README плагина](https://github.com/kvaziman85-dotcom/dsh-pair-access#readme),
-[RUNBOOK](https://github.com/kvaziman85-dotcom/dsh-pair-access/blob/main/docs/RUNBOOK.md).
+[README плагина](https://github.com/lidgen360/dsh-pair-access#readme),
+[RUNBOOK](https://github.com/lidgen360/dsh-pair-access/blob/main/docs/RUNBOOK.md).
 
 ## Сделано в Lidgen 360
 
