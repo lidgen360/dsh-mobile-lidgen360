@@ -182,14 +182,15 @@ button,
 
 .brand {
   display: block;
-  width: 76px;
-  height: 43px;
+  width: 56px;
+  height: 56px;
   margin-bottom: 14px;
+  border-radius: 14px;
 }
 
 .head h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: 26px;
   letter-spacing: -0.02em;
 }
 
@@ -197,6 +198,13 @@ button,
   margin: 6px 0 0;
   color: var(--muted);
   font-size: 14px;
+}
+
+.disclaimer {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .form,

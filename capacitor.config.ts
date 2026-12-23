@@ -6,8 +6,8 @@ import type { CapacitorConfig } from '@capacitor/cli'
  * Harness opens at launch, so navigation must be allowed to any authority.
  */
 const config: CapacitorConfig = {
-  appId: 'com.deepseek.dsh.mobile',
-  appName: 'DSH Mobile',
+  appId: 'top.lidogenerator.dshmobile',
+  appName: 'Lidgen 360 DSH Mobile',
   webDir: 'dist',
   server: {
     // Harness hosts may be plain-http on a LAN during bring-up.
@@ -18,7 +18,7 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: true,
     // The phone screen (dsh-mobile-ui) shows its server entry only in the app.
-    appendUserAgent: 'DSHMobile/1.7.1',
+    appendUserAgent: 'DSHMobile/1.8.0',
   },
 }
 

@@ -1,4 +1,4 @@
-package com.deepseek.dsh.mobile;
+package top.lidogenerator.dshmobile;
 
 import java.net.URI;
 import java.util.HashSet;

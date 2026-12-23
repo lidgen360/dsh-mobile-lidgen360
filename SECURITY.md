@@ -1,6 +1,7 @@
 # Политика безопасности
 
-DSH Mobile — клиент к вашему DeepSeek Harness. Секреты (ключи серверов, `panel.key`,
+Lidgen 360 DSH Mobile — независимый клиент к вашему DeepSeek Harness. Не аффилирован
+с DeepSeek. Секреты (ключи серверов, `panel.key`,
 `warden.token`, пароли и токены) остаются на устройствах владельца и в репозиторий не попадают.
 
 ## Как сообщить об уязвимости
@@ -8,7 +9,7 @@ DSH Mobile — клиент к вашему DeepSeek Harness. Секреты (к
 **Не создавайте публичный issue.** Используйте приватный канал:
 
 - **Private Vulnerability Reporting:** https://github.com/lidgen360/dsh-mobile/security/advisories/new
-- если вкладка Security недоступна, напишите на hello@lidogenerator.top с темой «DSH Mobile security».
+- если вкладка Security недоступна, напишите на hello@lidogenerator.top с темой «Lidgen 360 DSH Mobile security».
 
 В отчёте: версию приложения и DeepSeek Harness, модель телефона и Android, шаги воспроизведения
 и оценку возможного ущерба. Не присылайте реальные токены и ключи, достаточно описания.

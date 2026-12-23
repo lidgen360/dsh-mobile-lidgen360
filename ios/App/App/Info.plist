@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>DSH Mobile</string>
+        <string>Lidgen 360 DSH Mobile</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -43,7 +43,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.deepseek.dsh.mobile</string>
+			<string>top.lidogenerator.dshmobile</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>dshmobile</string>

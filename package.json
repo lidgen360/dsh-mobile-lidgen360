@@ -1,8 +1,8 @@
 {
   "name": "dsh-mobile",
   "private": true,
-  "version": "1.7.1",
-  "description": "Mobile client for DeepSeek Harness",
+  "version": "1.8.0",
+  "description": "Lidgen 360 DSH Mobile — independent client for DeepSeek Harness",
   "license": "MIT",
   "homepage": "https://dsh-mobile.lidogenerator.top/",
   "repository": {

@@ -167,7 +167,7 @@ function optionalOrigin(value: unknown): string | undefined {
 export function parsePairPayload(raw: string): PairPayload {
   const trimmed = raw.trim()
   if (!trimmed.startsWith(PAYLOAD_PREFIX)) {
-    throw new Error('Этот QR не является кодом спаривания DSH Mobile')
+    throw new Error('Этот QR не является кодом спаривания Lidgen 360 DSH Mobile')
   }
   const encoded = trimmed.slice(PAYLOAD_PREFIX.length).trimEnd()
   if (encoded === '') throw new Error('Код спаривания повреждён — создайте новый в панели')

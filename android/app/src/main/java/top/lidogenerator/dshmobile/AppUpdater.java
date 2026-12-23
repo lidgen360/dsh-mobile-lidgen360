@@ -1,4 +1,4 @@
-package com.deepseek.dsh.mobile;
+package top.lidogenerator.dshmobile;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -76,7 +76,7 @@ final class AppUpdater {
 
     private static void prompt(Activity activity, String version, String apkUrl, String sha256, long versionCode) {
         if (activity.isFinishing()) return;
-        String title = version.isEmpty() ? "Обновление DSH Mobile" : "DSH Mobile " + version;
+        String title = version.isEmpty() ? "Обновление Lidgen 360 DSH Mobile" : "Lidgen 360 DSH Mobile " + version;
         new AlertDialog.Builder(activity)
                 .setTitle(title)
                 .setMessage("Вышла новая версия приложения. Обновить сейчас?")
@@ -125,7 +125,7 @@ final class AppUpdater {
                         pendingApk = target;
                         new AlertDialog.Builder(activity)
                                 .setTitle("Разрешите обновление")
-                                .setMessage("Android просит разрешить установку обновлений из этого приложения. Откройте настройки, включите разрешение и вернитесь в DSH Mobile.")
+                                .setMessage("Android просит разрешить установку обновлений из этого приложения. Откройте настройки, включите разрешение и вернитесь в Lidgen 360 DSH Mobile.")
                                 .setNegativeButton("Отмена", null)
                                 .setPositiveButton("Открыть настройки", (dialog, which) -> {
                                     Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

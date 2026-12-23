@@ -1,4 +1,4 @@
-package com.deepseek.dsh.mobile;
+package top.lidogenerator.dshmobile;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;

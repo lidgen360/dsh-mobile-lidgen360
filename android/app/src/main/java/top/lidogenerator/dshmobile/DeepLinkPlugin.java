@@ -1,4 +1,4 @@
-package com.deepseek.dsh.mobile;
+package top.lidogenerator.dshmobile;
 
 import android.net.Uri;
 import android.webkit.WebView;

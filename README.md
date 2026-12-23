@@ -1,8 +1,12 @@
-# DSH Mobile
+# Lidgen 360 DSH Mobile
 
 Мобильное приложение для управления **DeepSeek Harness**, запущенным на ноутбуке
 или сервере. Приложение — тонкий клиент: харнес остаётся на хосте, а телефон
 управляет им через обычный Web GUI в WebView.
+
+Lidgen 360 DSH Mobile — независимый клиент проекта DeepSeek Harness. Не
+аффилирован с DeepSeek; DeepSeek и DeepSeek Harness — продукты и товарные знаки
+DeepSeek.
 
 [Скачать APK](https://github.com/lidgen360/dsh-mobile-lidgen360/releases) ·
 [Сайт](https://dsh-mobile.lidogenerator.top/) ·
@@ -17,7 +21,7 @@
 ```
 ноутбук/сервер                          телефон
 ┌────────────────────────┐   HTTPS    ┌──────────────────┐
-│ dsh --profile web      │◄──────────►│ DSH Mobile       │
+│ dsh --profile web      │◄──────────►│ Lidgen 360 DSH   │
 │  • чаты, агенты, файлы │  туннель   │  • WebView       │
 │  • launch-token+cookie │            │  • launcher      │
 └────────────────────────┘            └──────────────────┘
@@ -149,7 +153,7 @@ pnpm android:studio  # открыть проект в Android Studio
 ```
 
 Результат: `artifacts/dsh-mobile-debug.apk` (≈4 МБ), package
-`com.deepseek.dsh.mobile`, minSdk 24, targetSdk 36. Установка на телефон:
+`top.lidogenerator.dshmobile`, minSdk 24, targetSdk 36. Установка на телефон:
 
 ```sh
 adb install -r artifacts/dsh-mobile-debug.apk
@@ -196,27 +200,25 @@ pnpm build && pnpm preview  # http://localhost:4173
 
 ## Иконки и брендинг
 
-`cap add` создал дефолтные иконки. Чтобы поставить брендинг DSH:
+Иконка и splash собраны из собственного знака Lidgen 360:
 
 ```sh
-pnpm add -D @capacitor/assets
 # assets/icon.png 1024×1024, assets/splash.png 2732×2732
-pnpm exec capacitor-assets generate
+pnpm exec capacitor-assets generate --android --ios
 ```
 
 ## Логотип
 
-Знак: один кит в профиль с выпученными глазами — мотив в духе логотипа DeepSeek,
-но самостоятельная композиция (два глаза, силуэт и хвост нарисованы заново), поэтому
-по авторским правам вопросов нет.
+Знак Lidgen 360 — лаймовая «L» с орбитами. Логотип DeepSeek в приложении не
+используется. Исходник знака: `Lidogenerator/design/logo-2026`.
 
 | Файл | Назначение |
 |---|---|
-| `assets/logo.svg` | векторный мастер (на белом фоне) |
 | `assets/icon.png` | 1024×1024 для `@capacitor/assets` |
-| `assets/logo-mark.svg` | марка без фона, тёмная |
-| `public/logo-mark-light.svg` | марка для тёмного интерфейса |
-| `docs/logo/` | выбранный вариант и альтернативы |
+| `assets/splash.png` | 2732×2732 для `@capacitor/assets` |
+| `assets/logo-mark.png` | знак для README и документов |
+| `public/logo-mark.png` | знак в launcher-интерфейсе |
+| `assets/logo.svg`, `assets/logo-mark.svg` | векторные копии знака |
 
 Иконки и splash собраны из мастера:
 
@@ -298,7 +300,7 @@ npm run check:servers # выбор адреса: LAN/публичный/резе
 
 > Уязвимости и утечки ключей не в Issues, а приватно: [SECURITY.md](SECURITY.md).
 
-## Что входит в DSH Mobile
+## Что входит в Lidgen 360 DSH Mobile
 
 | Компонент | Репозиторий | Что делает |
 |---|---|---|
@@ -313,9 +315,9 @@ npm run check:servers # выбор адреса: LAN/публичный/резе
 
 ## Сделано в Lidgen 360
 
-[![Lidgen 360](assets/logo.svg)](https://lidogenerator.top/?utm_source=dsh-mobile&utm_medium=readme&utm_campaign=brand)
+[![Lidgen 360](assets/logo-mark.png)](https://lidogenerator.top/?utm_source=dsh-mobile&utm_medium=readme&utm_campaign=brand)
 
-DSH Mobile развивает команда [Lidgen 360](https://lidogenerator.top/?utm_source=dsh-mobile&utm_medium=readme&utm_campaign=brand) —
+Lidgen 360 DSH Mobile развивает команда [Lidgen 360](https://lidogenerator.top/?utm_source=dsh-mobile&utm_medium=readme&utm_campaign=brand) —
 сайты и лендинги, которые приносят клиентов.
 
 ## Лицензия
